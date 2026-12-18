@@ -1,0 +1,19 @@
+[package]
+name = "canon-lbp2900"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+capt-core = { path = "../capt-core" }
+ipp-bridge = { path = "../ipp-bridge" }
+usb-transport = { path = "../usb-transport" }
+tokio = { version = "1.43", features = ["full"] }
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

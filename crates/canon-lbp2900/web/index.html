@@ -1,0 +1,2293 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canon LBP2900 — Центр управления печатью</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='%231c1c22' stroke='%23484856' stroke-width='2'/%3E%3Crect x='18' y='9' width='28' height='14' rx='2' fill='%23f4f4f8'/%3E%3Crect x='9' y='20' width='46' height='23' rx='5' fill='%23ef4444'/%3E%3Crect x='15' y='32' width='34' height='11' rx='2' fill='%2318181e'/%3E%3Ccircle cx='48' cy='26' r='2.5' fill='%234ade80'/%3E%3Crect x='17' y='36' width='30' height='18' rx='2' fill='%23f4f4f8'/%3E%3Ccircle cx='48' cy='48' r='11' fill='%23f97316' stroke='%2318181e' stroke-width='2'/%3E%3Ctext x='48' y='52' text-anchor='middle' font-family='Segoe UI,sans-serif' font-size='13' font-weight='bold' fill='%23fff'%3ER%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef1f6;
+      --bg-mesh:
+        radial-gradient(60rem 40rem at 8% 4%, rgba(37, 99, 235, 0.085), transparent 60%),
+        radial-gradient(50rem 36rem at 92% 8%, rgba(16, 185, 129, 0.065), transparent 55%),
+        linear-gradient(180deg, #f5f7fb 0%, #edf0f6 100%);
+      --sidebar: rgba(255, 255, 255, 0.82);
+      --card: rgba(255, 255, 255, 0.96);
+      --card-solid: #ffffff;
+      --subtle: #f6f8fc;
+      --subtle-hover: #eff3f9;
+      --border: rgba(15, 23, 42, 0.075);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --ok: #15803d;
+      --ok-bright: #22c55e;
+      --ok-soft: rgba(22, 163, 74, 0.11);
+      --warn: #b45309;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --bad: #b91c1c;
+      --bad-soft: rgba(220, 38, 38, 0.11);
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 6px 18px -4px rgba(15, 23, 42, 0.055);
+      --shadow-md:
+        0 4px 10px rgba(15, 23, 42, 0.05),
+        0 20px 44px -10px rgba(15, 23, 42, 0.12);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg-mesh);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    svg.ic {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    svg.ic-sm { width: 15px; height: 15px; }
+    svg.ic-lg { width: 22px; height: 22px; }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 268px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Frosted macOS Sidebar */
+    aside.sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 20px 14px;
+      background: var(--sidebar);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px 6px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(155deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.28);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .cmd-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: var(--shadow-xs);
+      transition: all 0.15s ease;
+    }
+    .cmd-trigger-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cmd-trigger:hover {
+      border-color: rgba(37, 99, 235, 0.35);
+      color: var(--text);
+      background: #fff;
+    }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    nav.nav {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 9.5px 12px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(15, 23, 42, 0.045);
+      color: var(--text);
+    }
+    .nav-btn.active {
+      background: var(--card-solid);
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+      border-color: var(--border);
+    }
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-ic {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: rgba(15, 23, 42, 0.045);
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover .nav-ic {
+      color: var(--text);
+      background: rgba(15, 23, 42, 0.075);
+    }
+    .nav-btn.active .nav-ic {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge {
+      display: none;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: center;
+    }
+    .badge.show { display: inline-flex; }
+
+    .side-foot {
+      padding: 13px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(248,250,252,0.92));
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-xs);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .side-foot-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .side-foot-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok-bright);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    }
+    .side-foot-sub {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 3px;
+      word-break: break-word;
+    }
+
+    /* Main Content */
+    main.content {
+      padding: 26px 30px 40px;
+      max-width: 1340px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .page-h1 {
+      margin: 0;
+      font-size: 25px;
+      font-weight: 750;
+      letter-spacing: -0.025em;
+    }
+    .page-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--card-solid);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-xs);
+      line-height: 1.2;
+    }
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: #fff;
+      border-color: rgba(15, 23, 42, 0.24);
+      box-shadow: 0 5px 14px -4px rgba(15, 23, 42, 0.12);
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(180deg, #2b6ef5 0%, #2563eb 100%);
+      border-color: #1d4ed8;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+      border-color: #1e40af;
+      box-shadow: 0 6px 16px -3px rgba(37, 99, 235, 0.36);
+    }
+    .btn-sm {
+      padding: 6.5px 11px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+    .btn-icon {
+      padding: 7px;
+      width: 34px;
+      height: 34px;
+    }
+
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    /* Bento Grid */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+    .span-12 { grid-column: span 12; }
+    .span-8 { grid-column: span 8; }
+    .span-7 { grid-column: span 7; }
+    .span-6 { grid-column: span 6; }
+    .span-5 { grid-column: span 5; }
+    .span-4 { grid-column: span 4; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(12px);
+    }
+    .card-hd {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .card-ic-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .card-sub {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5.5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .pill-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(22, 163, 74, 0.22); }
+    .pill.info { background: var(--accent-soft); color: var(--accent); border-color: rgba(37, 99, 235, 0.22); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(217, 119, 6, 0.22); }
+    .pill.bad { background: var(--bad-soft); color: var(--bad); border-color: rgba(220, 38, 38, 0.22); }
+
+    .hero-printer {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 15px 17px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .hero-illustration {
+      width: 66px;
+      height: 58px;
+      border-radius: 15px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .hero-msg { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .kpi {
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--muted);
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+    .kpi-val {
+      margin-top: 5px;
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+    .bar-track {
+      margin-top: 8px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    /* Switches & Inputs */
+    .toggle-list { display: flex; flex-direction: column; gap: 10px; }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .toggle-title { font-size: 13.5px; font-weight: 600; }
+    .toggle-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #cbd5e1; border-radius: 999px; transition: 0.2s;
+    }
+    .slider:before {
+      content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: 0.2s;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider:before { transform: translateX(18px); }
+
+    label.field-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+    input.inp, select.inp {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input.inp:focus, select.inp:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    /* Dropzone */
+    .drop-zone {
+      border: 1.5px dashed rgba(37, 99, 235, 0.36);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(239, 246, 255, 0.6), rgba(239, 246, 255, 0.32));
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .drop-zone:hover, .drop-zone.drag {
+      background: rgba(219, 234, 254, 0.72);
+      border-color: var(--accent);
+    }
+    .drop-ic {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-xs);
+    }
+    .drop-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .drop-sub { font-size: 12px; color: var(--muted); }
+
+    /* Duplex Banner & Jobs */
+    .duplex-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      border: 1px solid #f59e0b;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .job-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .job-title { font-size: 14px; font-weight: 600; word-break: break-word; }
+    .job-sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+    /* Smart QR Box */
+    .qr-panel {
+      display: grid;
+      grid-template-columns: 184px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+    .qr-frame {
+      width: 184px;
+      height: 184px;
+      padding: 10px;
+      border-radius: 18px;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
+      display: grid;
+      place-items: center;
+    }
+    .qr-frame svg { width: 100%; height: 100%; display: block; }
+    .pin-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+    }
+
+    /* Modals (3D Duplex Flip + Command Palette) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 900;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      background: #fff;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      padding: 22px 24px;
+      animation: fadeIn 0.18s ease;
+    }
+
+    /* 3D Page-Flip Stage — roomy 304px so bottom tray NEVER overlaps flipped sheet */
+    .flip-stage {
+      position: relative;
+      height: 304px;
+      border-radius: 18px;
+      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #eff4ff 65%, #e2e8f0 100%);
+      border: 1px solid var(--border-strong);
+      perspective: 1050px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+    .printer-slot-top {
+      position: absolute;
+      top: 14px;
+      z-index: 4;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #1e293b;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .printer-tray-bottom {
+      position: absolute;
+      bottom: 14px;
+      z-index: 4;
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: #334155;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+      color: #f1f5f9;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .paper-3d {
+      width: 132px;
+      height: 158px;
+      position: relative;
+      z-index: 2;
+      transform-style: preserve-3d;
+      animation: duplexFlipCycle 6.4s infinite ease-in-out;
+    }
+    .paper-3d.step-0 { animation: none; transform: translateY(-20px) rotateX(0deg); }
+    .paper-3d.step-1 { animation: none; transform: translateY(0px) rotateX(180deg) scale(1.03); }
+    .paper-3d.step-2 { animation: none; transform: translateY(16px) rotateX(180deg) scale(0.96); }
+
+    @keyframes duplexFlipCycle {
+      0%, 18%   { transform: translateY(-20px) rotateX(0deg); }
+      34%, 54%  { transform: translateY(0px) rotateX(180deg) scale(1.03); }
+      70%, 88%  { transform: translateY(16px) rotateX(180deg) scale(0.96); }
+      100%      { transform: translateY(-20px) rotateX(360deg); }
+    }
+
+    .paper-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      backface-visibility: hidden;
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.15);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .paper-face.back {
+      transform: rotateX(180deg);
+      background: #f8fafc;
+      border-color: var(--accent);
+    }
+    .paper-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: #eff6ff;
+      color: #1d4ed8;
+      width: fit-content;
+    }
+    .paper-lines { display: flex; flex-direction: column; gap: 6px; }
+    .paper-line { height: 6px; border-radius: 4px; background: #cbd5e1; }
+    .paper-line.short { width: 65%; }
+    .paper-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .flip-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .flip-step-btn {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .flip-step-btn:hover { background: var(--subtle-hover); }
+    .flip-step-btn.active {
+      background: #eff6ff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
+    }
+    .flip-step-n { font-size: 11px; font-weight: 700; color: var(--accent); }
+    .flip-step-t { font-size: 12px; font-weight: 600; color: var(--text); margin-top: 2px; }
+
+    /* Command Palette */
+    .cmd-box { max-width: 520px; padding: 14px; }
+    .cmd-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 10px;
+    }
+    .cmd-input:focus { border-color: var(--accent); }
+    .cmd-list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .cmd-item:hover { background: var(--subtle); }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 1200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .idea-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .idea-tile {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 15px;
+      border-radius: var(--radius-md);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .idea-tile:hover {
+      background: var(--subtle-hover);
+      border-color: var(--border-strong);
+    }
+    .idea-ic {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-xs);
+    }
+    .idea-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .idea-desc {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .idea-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 15px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1px solid rgba(37, 99, 235, 0.18);
+    }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; }
+      aside.sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .span-8, .span-7, .span-6, .span-5, .span-4 { grid-column: span 12; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .qr-panel { grid-template-columns: 1fr; }
+      .idea-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M6 9V3h12v6" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="3" y="9" width="18" height="9" rx="3" fill="#ef4444"/>
+          <path d="M7 15h10v6H7v-6z" fill="#f8fafc"/>
+          <circle cx="17.5" cy="12" r="1.4" fill="#4ade80"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Canon LBP2900</div>
+        <div class="brand-sub">Studio Control Center</div>
+      </div>
+    </div>
+
+    <button class="cmd-trigger" onclick="openCmd()">
+      <span class="cmd-trigger-left">
+        <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>Быстрые команды</span>
+      </span>
+      <span class="kbd">Ctrl+K</span>
+    </button>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
+        <span class="nav-left">
+          <span class="nav-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
+          </span>
+          <span>Обзор и статус</span>
+        </span>
+      </button>
+      <button class="nav-btn" data-tab="queue" onclick="switchTab('queue')">
+        <span class="nav-left">
+          <span class="nav-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+          </span>
+          <span>Очередь и дуплекс</span>
+        </span>
+        <span id="jobsBadge" class="badge">0</span>
+      </button>
+      <button class="nav-btn" data-tab="studio" onclick="switchTab('studio')">
+        <span class="nav-left">
+          <span class="nav-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg>
+          </span>
+          <span>Quick Print Studio</span>
+        </span>
+      </button>
+      <button class="nav-btn" data-tab="wifi" onclick="switchTab('wifi')">
+        <span class="nav-left">
+          <span class="nav-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
+          </span>
+          <span>Сеть, Wi-Fi и QR</span>
+        </span>
+      </button>
+      <button class="nav-btn" data-tab="profiles" onclick="switchTab('profiles')">
+        <span class="nav-left">
+          <span class="nav-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+          </span>
+          <span>Качество и профили</span>
+        </span>
+      </button>
+      <button class="nav-btn" data-tab="usb" onclick="switchTab('usb')">
+        <span class="nav-left">
+          <span class="nav-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </span>
+          <span>Обслуживание и USB</span>
+        </span>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="side-foot-head">
+        <span id="sideDot" class="side-foot-dot"></span>
+        <span>Canon LBP2900 (CAPT)</span>
+      </div>
+      <div id="sideSub" class="side-foot-sub">Подключение...</div>
+      <div id="sideMac" class="side-foot-sub">MAC: —</div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="topbar">
+      <div>
+        <h1 class="page-h1">Canon LBP2900</h1>
+        <p id="topRoleLine" class="page-sub">Инициализация моста печати...</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn" onclick="openDuplexModal()">
+          <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          <span>Анимация 2-стор. печати</span>
+        </button>
+        <button class="btn" onclick="printTestPage()">
+          <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+          <span>Пробная страница</span>
+        </button>
+        <button class="btn btn-primary" onclick="switchTab('studio')">
+          <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+          <span>Быстрая печать</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="duplexBanner" class="duplex-banner">
+      <div>
+        <div style="font-weight:700;font-size:15px;color:#92400e;">Требуется ручной переворот стопки бумаги</div>
+        <div style="font-size:13px;color:#78350f;margin-top:2px;">Достаньте отпечатанные листы, переверните как страницу книги и вложите в нижний лоток.</div>
+      </div>
+      <div class="actions-row">
+        <button class="btn" onclick="openDuplexModal()">
+          <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <span>Смотреть 3D-анимацию</span>
+        </button>
+        <button class="btn btn-primary" onclick="continueDuplex()">Продолжить печать чётных стр.</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW BENTO -->
+    <section id="tab-overview" class="section active">
+      <div class="bento-grid">
+        <div class="card span-8">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Состояние принтера</h2>
+                <p class="card-sub">Живая телеметрия моста и USB / Wi-Fi соединения</p>
+              </div>
+            </div>
+            <span id="healthPill" class="pill ok"><span class="pill-dot"></span><span id="healthText">Ready</span></span>
+          </div>
+
+          <div class="hero-printer">
+            <div class="hero-illustration">
+              <svg width="46" height="42" viewBox="0 0 56 48" fill="none">
+                <rect x="14" y="4" width="28" height="12" rx="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+                <rect x="5" y="14" width="46" height="22" rx="5" fill="#1e293b"/>
+                <rect x="8" y="17" width="40" height="4" rx="2" fill="#ef4444"/>
+                <rect x="13" y="25" width="30" height="9" rx="2" fill="#0f172a"/>
+                <rect x="16" y="29" width="24" height="15" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                <line x1="20" y1="34" x2="36" y2="34" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+                <line x1="20" y1="38" x2="31" y2="38" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round"/>
+                <circle id="heroLed" cx="44" cy="24" r="2.4" fill="#22c55e"/>
+              </svg>
+            </div>
+            <div style="min-width:0;">
+              <div id="statusMessage" class="hero-msg">Загрузка статуса...</div>
+              <div id="statusSub" class="hero-sub">Ожидание ответа локального сервиса...</div>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Сегодня</span>
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+              </div>
+              <div id="statToday" class="kpi-val">0 стр.</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">За сессию</span>
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div id="statSession" class="kpi-val">0 стр.</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Профиль</span>
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              </div>
+              <div id="statProfile" class="kpi-val">Document</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Картридж 703</span>
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+              </div>
+              <div id="statToner" class="kpi-val">100%</div>
+              <div class="bar-track"><div id="tonerBar" class="bar-fill" style="background:var(--ok);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span-4">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Быстрые настройки</h2>
+                <p class="card-sub">Для всех новых заданий</p>
+              </div>
+            </div>
+          </div>
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-title">Экономия тонера</div>
+                <div class="toggle-desc">Снижает плотность заливки</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="swTonerSave" onchange="saveQuickProfile()"><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-title">Мастер ручного дуплекса</div>
+                <div class="toggle-desc">Пауза для переворота чётных стр.</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="swManualDuplex" onchange="saveQuickProfile()"><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-title">Вписать в лист A4</div>
+                <div class="toggle-desc">Масштабирование под область печати</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="swFitPage" onchange="saveQuickProfile()"><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span-7">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Быстрая печать документов</h2>
+                <p class="card-sub">Перетащите PDF, PNG, JPEG или TXT прямо сюда</p>
+              </div>
+            </div>
+            <button class="btn btn-sm" onclick="switchTab('studio')">Полный режим</button>
+          </div>
+          <div id="homeDropZone" class="drop-zone" onclick="document.getElementById('fileInput').click()">
+            <div class="drop-ic">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            </div>
+            <div class="drop-title">Перетащите файлы или нажмите для выбора</div>
+            <div id="homeFilesLabel" class="drop-sub">Файлы не выбраны</div>
+          </div>
+          <div class="actions-row" style="margin-top:12px;">
+            <input id="homeCopies" class="inp" type="number" min="1" max="99" value="1" style="width:90px;" title="Копии" />
+            <input id="homeRanges" class="inp" type="text" placeholder="Страницы (напр. 1-3, 5)" style="flex:1;min-width:140px;" />
+            <button id="btnHomePrint" class="btn btn-primary" onclick="sendQuickPrint('home')">Печать</button>
+          </div>
+        </div>
+
+        <div class="card span-5">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Телефон по QR-коду</h2>
+                <p class="card-sub">Единый умный QR с ПК или ноутбука</p>
+              </div>
+            </div>
+            <button class="btn btn-sm" onclick="switchTab('wifi')">Открыть QR</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div id="homeQrMini" class="qr-frame" style="width:112px;height:112px;flex-shrink:0;"></div>
+            <div>
+              <div style="font-size:12px;color:var(--muted);">Авто-скачивание APK или мгновенное подключение:</div>
+              <div id="homeQrPin" style="font-size:20px;font-weight:800;color:var(--accent);margin:6px 0;font-variant-numeric:tabular-nums;">PIN: —</div>
+              <div class="actions-row">
+                <button class="btn btn-sm" onclick="loadQrInfo(true)">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                  <span>Обновить PIN</span>
+                </button>
+                <a class="btn btn-sm" href="/download/android.apk">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                  <span>APK</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUEUE & DUPLEX -->
+    <section id="tab-queue" class="section">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title-row">
+            <div class="card-ic-badge">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+            </div>
+            <div>
+              <h2 class="card-title">Очередь печати и ручной дуплекс</h2>
+              <p class="card-sub">Активные задания с ПК, ноутбука, Windows 11 IPP и телефона Android</p>
+            </div>
+          </div>
+          <div class="actions-row">
+            <button class="btn" onclick="openDuplexModal()">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+              <span>Анимация 2-стор. печати</span>
+            </button>
+            <button class="btn btn-sm" onclick="refreshAll()">Обновить</button>
+          </div>
+        </div>
+        <div id="jobsList"></div>
+      </div>
+    </section>
+
+    <!-- QUICK PRINT STUDIO -->
+    <section id="tab-studio" class="section">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title-row">
+            <div class="card-ic-badge">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+            </div>
+            <div>
+              <h2 class="card-title">Quick Print Studio</h2>
+              <p class="card-sub">Пакетная печать PDF и изображений через встроенный WinRT/Rust растеризатор</p>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="fileInput" multiple accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp,.txt" style="display:none" />
+        <div id="dropZone" class="drop-zone" onclick="document.getElementById('fileInput').click()">
+          <div class="drop-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          </div>
+          <div class="drop-title">Перетащите PDF или картинки сюда</div>
+          <div id="selectedFilesLabel" class="drop-sub">Файлы не выбраны</div>
+        </div>
+        <div class="form-grid" style="margin-top:14px;">
+          <div>
+            <label class="field-label">Количество копий</label>
+            <input id="qpCopies" class="inp" type="number" min="1" max="99" value="1" />
+          </div>
+          <div>
+            <label class="field-label">Диапазон страниц (пусто = все)</label>
+            <input id="qpRanges" class="inp" type="text" placeholder="Например: 1-3, 5, 9" />
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:14px;">
+          <button id="btnQuickPrint" class="btn btn-primary" onclick="sendQuickPrint('studio')">Отправить в очередь печати</button>
+          <button class="btn" onclick="clearSelectedFiles()">Очистить</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- NETWORK, WI-FI & SMART QR -->
+    <section id="tab-wifi" class="section">
+      <div class="bento-grid">
+        <div class="card span-12">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Умный QR для телефона (Android)</h2>
+                <p class="card-sub">Работает одинаково при сканировании и с клиента (ПК), и с сервера (ноутбука)</p>
+              </div>
+            </div>
+            <div class="actions-row">
+              <div style="display:inline-flex;background:var(--subtle);border:1px solid var(--border);border-radius:10px;padding:2px;gap:2px;">
+                <button id="qrModeLanBtn" class="btn btn-sm btn-primary" style="border:none;box-shadow:none;" onclick="setQrMode('lan')">Локальный Wi-Fi</button>
+                <button id="qrModeRemoteBtn" class="btn btn-sm" style="border:none;background:transparent;box-shadow:none;" onclick="setQrMode('remote')">Любой Wi-Fi / 4G (HTTPS)</button>
+              </div>
+              <button class="btn btn-sm" onclick="loadQrInfo(true)">
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                <span>Обновить QR и PIN</span>
+              </button>
+              <a class="btn btn-sm btn-primary" href="/download/android.apk">
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                <span>Скачать Android APK</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="qr-panel">
+            <div id="qrBox" class="qr-frame"></div>
+            <div>
+              <div style="margin-bottom:8px;">
+                <span id="qrPinChip" class="pin-chip">------</span>
+              </div>
+              <div id="qrMetaLine" style="font-size:13px;color:var(--text);font-weight:600;">Подготовка данных QR...</div>
+              <div id="qrUrlLine" style="font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all;">—</div>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.55;">
+                1. Если приложение <b>Canon LBP2900</b> еще не установлено на телефоне — откроется страница скачивания и автоматически загрузится <code>CanonLbp2900-Mobile.apk</code>.<br/>
+                2. Если приложение уже установлено — оно откроется сразу и автоматически привяжется к серверу ноутбука с этим PIN.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span-6">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Роль узла и сетевые параметры</h2>
+                <p class="card-sub" id="serverNetInfo">IP: — · MAC: —</p>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label class="field-label">Режим работы</label>
+              <select id="wifiRole" class="inp">
+                <option value="LocalUsb">LocalUsb (локально)</option>
+                <option value="WifiServer">WifiServer (сервер с USB)</option>
+                <option value="WifiClient">WifiClient (клиент по Wi-Fi)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Имя узла</label>
+              <input id="wifiDisplayName" class="inp" type="text" placeholder="Canon LBP2900" />
+            </div>
+            <div>
+              <label class="field-label">HTTP / IPP порт</label>
+              <input id="wifiPort" class="inp" type="number" value="16310" />
+            </div>
+            <div>
+              <label class="field-label">UDP порт поиска</label>
+              <input id="wifiDiscoveryPort" class="inp" type="number" value="16311" />
+            </div>
+            <div>
+              <label class="field-label">Таймаут Wake-on-LAN (сек)</label>
+              <input id="wifiWolWait" class="inp" type="number" value="35" />
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;padding-bottom:8px;">
+                <input id="wifiWolEnabled" type="checkbox" /> Будить сервер по Wake-on-LAN
+              </label>
+            </div>
+          </div>
+          <div class="actions-row" style="margin-top:14px;">
+            <button class="btn btn-primary" onclick="saveWifiConfig()">Сохранить настройки Wi-Fi</button>
+            <button class="btn" onclick="generatePin()">Новый PIN сервера</button>
+          </div>
+          <div style="margin-top:12px;font-size:12.5px;color:var(--muted);">
+            Локальный PIN: <b id="pinCode">------</b> (осталось <span id="pinTtl">0</span> сек)
+          </div>
+          <div id="clientsList" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="card span-6">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Подключение клиента к серверу</h2>
+                <p class="card-sub" id="pairedServerInfo">Загрузка привязки...</p>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label class="field-label">IP сервера с принтером</label>
+              <input id="connectIp" class="inp" type="text" placeholder="192.168.0.107" />
+            </div>
+            <div>
+              <label class="field-label">PIN привязки</label>
+              <input id="connectPin" class="inp" type="text" placeholder="6 цифр" />
+            </div>
+          </div>
+          <div class="actions-row" style="margin-top:12px;">
+            <button class="btn btn-primary" onclick="connectServer()">Привязать сервер</button>
+            <button class="btn" onclick="discoverServers()">Поиск в Wi-Fi</button>
+            <button class="btn" onclick="disconnectServer()">Отвязать</button>
+            <button class="btn" onclick="testWol()">Тест WoL</button>
+            <button class="btn" onclick="flushSpool()">Отправить буфер</button>
+          </div>
+          <div id="discoveredList" style="margin-top:12px;"></div>
+        </div>
+
+        <div id="remoteTunnelCard" class="card span-12">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Печать из любого Wi-Fi и 4G/5G (HTTPS-туннель РФ)</h2>
+                <p class="card-sub">Работает без VPN на телефоне напрямую через российские шлюзы Tuna.am или CloudPub</p>
+              </div>
+            </div>
+            <span id="remoteTunnelPill" class="pill warn"><span class="pill-dot"></span><span id="remoteTunnelPillText">Не настроен</span></span>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div>
+              <label class="field-label">URL HTTPS-туннеля ноутбука с принтером</label>
+              <input id="remoteTunnelUrl" class="inp" type="text" placeholder="https://xxxx.ru.tuna.am или https://xxxx.cloudpub.ru" />
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:flex-end;">
+              <div id="remoteTunnelStatus" style="padding:9px 12px;border-radius:var(--radius-sm);background:var(--subtle);border:1px solid var(--border);font-size:12.5px;color:var(--text-secondary);">Туннель не задан (работает локальная сеть 192.168.x.x)</div>
+            </div>
+          </div>
+
+          <div class="actions-row" style="justify-content:space-between;">
+            <div style="font-size:12px;color:var(--muted);line-height:1.55;max-width:740px;">
+              1. На ноутбуке с принтером уже установлен <code>tuna.exe</code>: авторизуйтесь (<code>tuna login</code>) и запустите <code>tuna http 16310</code> (или <code>clo publish http 16310</code>).<br/>
+              2. Вставьте выданный <code>https://...</code> адрес сюда и нажмите сохранить — телефон и ПК будут автоматически переключаться на него вне дома.
+            </div>
+            <button class="btn btn-primary" onclick="saveRemoteTunnelUrl()">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              <span>Сохранить и проверить туннель</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUALITY & PROFILES -->
+    <section id="tab-profiles" class="section">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title-row">
+            <div class="card-ic-badge">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/></svg>
+            </div>
+            <div>
+              <h2 class="card-title">Качество печати и растеризация (600 DPI)</h2>
+              <p class="card-sub">Параметры преобразования документов в 1-bpp CM1G для Canon LBP2900</p>
+            </div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label class="field-label">Пресет</label>
+            <select id="profPreset" class="inp">
+              <option value="0">Document (баланс чёткости)</option>
+              <option value="1">Photo (сглаженный растр)</option>
+              <option value="2">TonerSave (экономия картриджа)</option>
+              <option value="3">Blueprint (чертежи и линии)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Алгоритм дизеринга</label>
+            <select id="profDithering" class="inp">
+              <option value="0">Порог (ч/б текст без шума)</option>
+              <option value="1">Floyd-Steinberg (фото и градиенты)</option>
+              <option value="2">Bayer 4x4 (равномерный растр)</option>
+              <option value="3">Atkinson (высокий контраст)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Формат бумаги</label>
+            <select id="profPaper" class="inp">
+              <option value="A4">A4 (210 × 297 мм)</option>
+              <option value="A5">A5 (148 × 210 мм)</option>
+              <option value="Letter">Letter</option>
+              <option value="Legal">Legal</option>
+              <option value="B5">B5</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Страниц на листе (N-Up)</label>
+            <select id="profNUp" class="inp">
+              <option value="1">1 страница на лист</option>
+              <option value="2">2 страницы на лист</option>
+              <option value="4">4 страницы на лист</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Ориентация</label>
+            <select id="profOrientation" class="inp">
+              <option value="0">Автоматическая</option>
+              <option value="1">Книжная</option>
+              <option value="2">Альбомная</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Порог яркости (<span id="thrVal">128</span>)</label>
+            <input id="profThreshold" type="range" min="40" max="220" value="128" style="width:100%;" oninput="document.getElementById('thrVal').textContent=this.value" />
+          </div>
+          <div>
+            <label class="field-label">Плотность тонера (<span id="densVal">15</span>)</label>
+            <input id="profDensity" type="range" min="1" max="31" value="15" style="width:100%;" oninput="document.getElementById('densVal').textContent=this.value" />
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="saveFullProfile()">Применить профиль</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- USB & MAINTENANCE -->
+    <section id="tab-usb" class="section">
+      <div class="bento-grid">
+        <div class="card span-12">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Обслуживание принтера и USB CAPT</h2>
+                <p class="card-sub">Диагностика оборудования, термоэлемента и счётчика картриджа</p>
+              </div>
+            </div>
+          </div>
+          <div id="usbDetails" style="font-size:13.5px;line-height:1.7;margin-bottom:16px;padding:14px;border-radius:14px;background:var(--subtle);border:1px solid var(--border);"></div>
+          <div class="actions-row">
+            <button class="btn btn-primary" onclick="printTestPage()">Печать пробной страницы</button>
+            <button class="btn" onclick="cleanFuser()">Очистка печки (Fuser Clean)</button>
+            <button class="btn" onclick="resetToner()">Новый картридж 703 (сбросить на 100%)</button>
+          </div>
+        </div>
+
+        <div id="githubUpdateCard" class="card span-12">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <div class="card-ic-badge">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Автообновление через GitHub Releases</h2>
+                <p class="card-sub">Живая проверка новых релизов, SHA-256 верификация, откат .bak и обновление Android APK</p>
+              </div>
+            </div>
+            <span id="updateStatusPill" class="pill info"><span class="pill-dot"></span><span id="updateStatusText">Версия v2.0.0</span></span>
+          </div>
+
+          <div class="idea-grid">
+            <div class="idea-tile">
+              <div class="idea-ic">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+              </div>
+              <div>
+                <div class="idea-title">GitHub Releases API и Changelog</div>
+                <div class="idea-desc">Сравнение версий по <code>releases/latest</code> и предпросмотр списка изменений до установки.</div>
+              </div>
+            </div>
+
+            <div class="idea-tile">
+              <div class="idea-ic">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              </div>
+              <div>
+                <div class="idea-title">Проверка SHA-256 и откат .bak</div>
+                <div class="idea-desc">Сверка <code>SHA256SUMS.txt</code>, бэкап текущего <code>.exe</code> в <code>.bak</code> и автооткат при сбое подмены.</div>
+              </div>
+            </div>
+
+            <div class="idea-tile">
+              <div class="idea-ic">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="10" x="2" y="4" rx="2"/><path d="M2 16h14"/><rect width="6" height="10" x="16" y="10" rx="1.5"/></svg>
+              </div>
+              <div>
+                <div class="idea-title">ПК + Ноутбук + Android APK</div>
+                <div class="idea-desc">Обновляет серверный <code>canon-lbp2900.exe</code> и <code>CanonLbp2900-Mobile.apk</code> (телефон уведомляется по <code>/api/app/version</code>).</div>
+              </div>
+            </div>
+
+            <div class="idea-tile">
+              <div class="idea-ic">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div>
+                <div class="idea-title">Блокировка при активной печати</div>
+                <div class="idea-desc">Обновление заблокировано, пока в очереди есть задания или ожидание ручного переворота бумаги.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div>
+              <label class="field-label">Официальный репозиторий обновлений</label>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:var(--radius-md);background:var(--subtle);border:1px solid var(--border);min-height:38px;">
+                <a id="ghRepoLink" href="https://github.com/DMITR-laba/canon-lbp2900" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;color:var(--text-primary);text-decoration:none;">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+                  <span id="ghRepoText">DMITR-laba/canon-lbp2900</span>
+                </a>
+                <span class="pill ok" style="font-size:11px;padding:2px 8px;">Встроен</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-end;">
+              <div style="flex:1;">
+                <label class="field-label">Канал обновлений</label>
+                <select id="ghChannelSelect" class="inp" onchange="saveUpdateConfig(true)">
+                  <option value="stable">Stable (рекомендуемый)</option>
+                  <option value="beta">Beta (ранний доступ)</option>
+                </select>
+              </div>
+              <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--text-secondary);cursor:pointer;padding-bottom:9px;white-space:nowrap;">
+                <input id="ghAutoCheck" type="checkbox" checked onchange="saveUpdateConfig(true)" />
+                <span>Автопроверка</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="updateReleaseBox" style="display:none;padding:12px 14px;border-radius:var(--radius-md);background:var(--subtle);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;line-height:1.5;"></div>
+
+          <div class="idea-bar">
+            <div class="actions-row">
+              <button class="btn btn-primary btn-sm" onclick="checkGithubUpdates()">
+                <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                <span>Проверить обновления</span>
+              </button>
+              <a class="btn btn-sm" href="https://github.com/DMITR-laba/canon-lbp2900/releases" target="_blank" rel="noopener noreferrer">Релизы на GitHub</a>
+            </div>
+            <button id="btnApplyUpdate" class="btn btn-primary btn-sm" style="display:none;" onclick="applyGithubUpdate()">Установить обновление и перезапустить</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 3D MANUAL DUPLEX PAGE-FLIP ANIMATION MODAL -->
+<div id="duplexModal" class="modal-overlay" onclick="if(event.target===this)closeDuplexModal()">
+  <div class="modal-card">
+    <div class="card-hd" style="margin-bottom:6px;">
+      <div class="card-title-row">
+        <div class="card-ic-badge">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </div>
+        <div>
+          <h2 class="card-title" style="font-size:18px;">Анимация 2-сторонней печати (Canon LBP2900)</h2>
+          <p class="card-sub">Как правильно перевернуть стопку бумаги для ручного дуплекса</p>
+        </div>
+      </div>
+      <button class="btn btn-icon" aria-label="Закрыть" onclick="closeDuplexModal()">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="flip-stage">
+      <div class="printer-slot-top">
+        <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
+        <span>Верхний лоток (выход нечётных стр.)</span>
+      </div>
+      <div id="paper3d" class="paper-3d">
+        <div class="paper-face front">
+          <span class="paper-badge">Стр. 1 (лицо)</span>
+          <div class="paper-lines">
+            <div class="paper-line"></div>
+            <div class="paper-line"></div>
+            <div class="paper-line short"></div>
+            <div class="paper-line"></div>
+          </div>
+          <div class="paper-arrow">
+            <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+            <span>Верх листа внутрь</span>
+          </div>
+        </div>
+        <div class="paper-face back">
+          <span class="paper-badge">Стр. 2 (оборот)</span>
+          <div class="paper-lines">
+            <div class="paper-line short"></div>
+            <div class="paper-line"></div>
+            <div class="paper-line"></div>
+          </div>
+          <div class="paper-arrow">
+            <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+            <span>Класть вверх текстом</span>
+          </div>
+        </div>
+      </div>
+      <div class="printer-tray-bottom">
+        <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        <span>Нижний лоток подачи (вход на печать)</span>
+      </div>
+    </div>
+
+    <div class="flip-steps">
+      <button class="flip-step-btn active" id="fstep-auto" onclick="setFlipStep('auto')">
+        <div class="flip-step-n">Авто-цикл</div>
+        <div class="flip-step-t">Показать всё плавно</div>
+      </button>
+      <button class="flip-step-btn" id="fstep-0" onclick="setFlipStep('0')">
+        <div class="flip-step-n">Шаг 1</div>
+        <div class="flip-step-t">Взять из верхнего лотка</div>
+      </button>
+      <button class="flip-step-btn" id="fstep-1" onclick="setFlipStep('1')">
+        <div class="flip-step-n">Шаг 2 и 3</div>
+        <div class="flip-step-t">Перевернуть на 180° в лоток</div>
+      </button>
+    </div>
+
+    <div class="actions-row" style="justify-content:space-between;">
+      <span style="font-size:12px;color:var(--muted);">Стопку переворачивайте целиком по короткому краю — не перемешивайте листы.</span>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="continueDuplex();closeDuplexModal()">Продолжить печать чётных</button>
+        <button class="btn" onclick="closeDuplexModal()">Закрыть</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- COMMAND PALETTE -->
+<div id="cmdOverlay" class="modal-overlay" onclick="if(event.target===this)closeCmd()">
+  <div class="modal-card cmd-box">
+    <input id="cmdSearch" class="cmd-input" type="text" placeholder="Поиск команды (печать, дуплекс, QR, печка...)" oninput="renderCmdList(this.value)" />
+    <div id="cmdList" class="cmd-list"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const PAPERS = {
+  A4: { name:'A4', ippMediaName:'iso_a4_210x297mm', captSizeCode:2, widthPx:4960, heightPx:7016, marginLeftPx:118, marginTopPx:118, printableWidthBytes:588, printableWidthPx:4704, printableHeightPx:6780 },
+  A5: { name:'A5', ippMediaName:'iso_a5_148x210mm', captSizeCode:3, widthPx:3496, heightPx:4960, marginLeftPx:118, marginTopPx:118, printableWidthBytes:404, printableWidthPx:3232, printableHeightPx:4724 },
+  Letter: { name:'Letter', ippMediaName:'na_letter_8.5x11in', captSizeCode:13, widthPx:5100, heightPx:6600, marginLeftPx:118, marginTopPx:118, printableWidthBytes:604, printableWidthPx:4832, printableHeightPx:6364 },
+  Legal: { name:'Legal', ippMediaName:'na_legal_8.5x14in', captSizeCode:12, widthPx:5100, heightPx:8400, marginLeftPx:118, marginTopPx:118, printableWidthBytes:604, printableWidthPx:4832, printableHeightPx:8164 },
+  B5: { name:'B5', ippMediaName:'jis_b5_182x257mm', captSizeCode:7, widthPx:4299, heightPx:6071, marginLeftPx:118, marginTopPx:118, printableWidthBytes:504, printableWidthPx:4032, printableHeightPx:5835 }
+};
+const PRESET_NAMES = { 0:'Document', 1:'Photo', 2:'TonerSave', 3:'Blueprint' };
+const COMMANDS = [
+  { title: 'Открыть обзор и статус', hint: 'Обзор', run: () => switchTab('overview') },
+  { title: 'Открыть очередь и ручной дуплекс', hint: 'Очередь', run: () => switchTab('queue') },
+  { title: 'Показать 3D-анимацию переворота страницы', hint: 'Дуплекс', run: () => openDuplexModal() },
+  { title: 'Показать умный QR-код и PIN для телефона', hint: 'Wi-Fi QR', run: () => switchTab('wifi') },
+  { title: 'Настройка печати из любой сети (HTTPS-туннель РФ)', hint: 'Туннель', run: () => switchTab('wifi') },
+  { title: 'Напечатать пробную страницу', hint: 'Принтер', run: () => printTestPage() },
+  { title: 'Быстрая печать PDF / фото', hint: 'Studio', run: () => switchTab('studio') },
+  { title: 'Очистка термоэлемента (печки)', hint: 'USB', run: () => cleanFuser() },
+  { title: 'Идеи автообновления через GitHub', hint: 'Обновление', run: () => switchTab('usb') },
+  { title: 'Настройки качества 600 DPI', hint: 'Профили', run: () => switchTab('profiles') }
+];
+
+let currentProfile = null;
+let selectedFiles = [];
+let activeTab = 'overview';
+let currentQrMode = 'lan';
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  if (name === 'wifi') loadWifiState();
+  if (name === 'usb') loadUpdateConfig();
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await res.json().catch(() => null) : await res.text().catch(() => '');
+  if (!res.ok) throw new Error((data && data.error) ? data.error : (typeof data === 'string' && data ? data : ('HTTP ' + res.status)));
+  return data;
+}
+
+function openDuplexModal() {
+  setFlipStep('auto');
+  document.getElementById('duplexModal').classList.add('open');
+}
+function closeDuplexModal() {
+  document.getElementById('duplexModal').classList.remove('open');
+}
+function setFlipStep(step) {
+  const p = document.getElementById('paper3d');
+  p.classList.remove('step-0', 'step-1', 'step-2');
+  document.querySelectorAll('.flip-step-btn').forEach(b => b.classList.remove('active'));
+  if (step === 'auto') {
+    document.getElementById('fstep-auto').classList.add('active');
+  } else if (step === '0') {
+    p.classList.add('step-0');
+    document.getElementById('fstep-0').classList.add('active');
+  } else {
+    p.classList.add('step-2');
+    document.getElementById('fstep-1').classList.add('active');
+  }
+}
+
+function openCmd() {
+  document.getElementById('cmdOverlay').classList.add('open');
+  const inp = document.getElementById('cmdSearch');
+  inp.value = '';
+  renderCmdList('');
+  setTimeout(() => inp.focus(), 30);
+}
+function closeCmd() {
+  document.getElementById('cmdOverlay').classList.remove('open');
+}
+function renderCmdList(q) {
+  const low = (q || '').trim().toLowerCase();
+  const filtered = COMMANDS.filter(c => !low || c.title.toLowerCase().includes(low) || c.hint.toLowerCase().includes(low));
+  document.getElementById('cmdList').innerHTML = filtered.map(c =>
+    `<button class="cmd-item" onclick="runCmd(${COMMANDS.indexOf(c)})"><span>${escapeHtml(c.title)}</span><span class="kbd">${escapeHtml(c.hint)}</span></button>`
+  ).join('');
+}
+function runCmd(idx) {
+  closeCmd();
+  if (COMMANDS[idx]) COMMANDS[idx].run();
+}
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openCmd();
+  } else if (e.key === 'Escape') {
+    closeCmd();
+    closeDuplexModal();
+  }
+});
+
+function healthClass(h, online) {
+  if (!online || h === 'Disconnected' || h === 'Error' || h === 'PaperJam' || h === 'CoverOpen' || h === 'NoPaper') return 'bad';
+  if (h === 'WarmingUp' || h === 'Printing' || h === 'WaitingDuplexFlip') return 'warn';
+  return 'ok';
+}
+
+function applyStatus(st) {
+  currentProfile = st.profile;
+  const isClient = st.role === 'WifiClient';
+  const roleLabel = isClient
+    ? `Режим Wi-Fi Клиента · Сервер: ${st.remoteHostName || 'не привязан'}`
+    : st.role === 'WifiServer' ? 'Режим Wi-Fi Сервера · Принтер на USB' : 'Локальный режим USB';
+  document.getElementById('topRoleLine').textContent = roleLabel;
+  document.getElementById('sideSub').textContent = isClient ? `Wi-Fi (${st.serverOnline ? 'в сети' : 'ожидание сервера'})` : (st.deviceId || 'USB: VID_04A9 · PID_2676');
+  document.getElementById('sideMac').textContent = 'MAC: ' + (st.macAddress || '—');
+
+  const hCls = healthClass(st.health, st.serverOnline);
+  const pill = document.getElementById('healthPill');
+  pill.className = 'pill ' + hCls;
+  document.getElementById('healthText').textContent = st.health || 'Unknown';
+  const ledColor = hCls === 'ok' ? '#22c55e' : (hCls === 'warn' ? '#f59e0b' : '#ef4444');
+  const heroLed = document.getElementById('heroLed');
+  if (heroLed) heroLed.setAttribute('fill', ledColor);
+  const sideDot = document.getElementById('sideDot');
+  if (sideDot) sideDot.style.background = ledColor;
+
+  document.getElementById('statusMessage').textContent = st.message || '—';
+  document.getElementById('statusSub').textContent = isClient
+    ? `Wi-Fi Сервер ${st.serverOnline ? 'онлайн' : 'не в сети'} · IP: ${st.remoteIp || '—'} · Буфер: ${st.bufferedCount} зад.`
+    : `Хост: ${st.hostName || '—'} · IP: ${st.remoteIp || '—'} · Устройство: ${st.deviceId || 'не обнаружено'}`;
+
+  document.getElementById('statToday').textContent = (st.pagesToday ?? 0) + ' стр.';
+  document.getElementById('statSession').textContent = (st.pagesSession ?? 0) + ' стр.';
+  const p = st.profile || {};
+  document.getElementById('statProfile').textContent = PRESET_NAMES[p.preset] || String(p.preset ?? 'Document');
+
+  const pct = Math.max(0, Math.min(100, st.tonerRemainingPercent ?? 100));
+  const tonerEl = document.getElementById('statToner');
+  tonerEl.textContent = `${pct}% (~${st.tonerRemainingPages ?? 2000})`;
+  tonerEl.style.color = pct > 20 ? 'var(--ok)' : (pct > 5 ? 'var(--warn)' : 'var(--bad)');
+  const bar = document.getElementById('tonerBar');
+  bar.style.width = pct + '%';
+  bar.style.background = pct > 20 ? 'linear-gradient(90deg, #22c55e, #16a34a)' : (pct > 5 ? 'var(--warn)' : 'var(--bad)');
+
+  document.getElementById('swTonerSave').checked = !!p.tonerSave;
+  document.getElementById('swManualDuplex').checked = !!p.manualDuplex;
+  document.getElementById('swFitPage').checked = p.fitToPage !== false;
+
+  if (document.activeElement?.closest('#tab-profiles') == null) {
+    document.getElementById('profPreset').value = String(p.preset ?? 0);
+    document.getElementById('profDithering').value = String(p.dithering ?? 1);
+    document.getElementById('profPaper').value = (p.paper && p.paper.name) ? p.paper.name : 'A4';
+    document.getElementById('profNUp').value = String(p.nUp ?? 1);
+    document.getElementById('profOrientation').value = String(p.orientation ?? 0);
+    document.getElementById('profThreshold').value = String(p.threshold ?? 128);
+    document.getElementById('thrVal').textContent = String(p.threshold ?? 128);
+    document.getElementById('profDensity').value = String(p.tonerDensity ?? 15);
+    document.getElementById('densVal').textContent = String(p.tonerDensity ?? 15);
+  }
+
+  document.getElementById('usbDetails').innerHTML =
+    `<div><b>Устройство:</b> ${escapeHtml(st.deviceId || 'Не обнаружено')}</div>` +
+    `<div><b>Состояние:</b> ${escapeHtml(st.health)} — ${escapeHtml(st.message || '')}</div>` +
+    `<div><b>Режим:</b> ${escapeHtml(st.role)} · <b>Хост:</b> ${escapeHtml(st.hostName || '')} (${escapeHtml(st.remoteIp || '—')})</div>` +
+    `<div><b>MAC:</b> ${escapeHtml(st.macAddress || '—')} · <b>Физ. страниц картриджа:</b> ${st.tonerPhysicalPages ?? 0}</div>`;
+}
+
+function applyJobs(jobs) {
+  const activeCount = jobs.filter(j => !['Completed','Cancelled','Error'].includes(j.status)).length;
+  const badge = document.getElementById('jobsBadge');
+  badge.textContent = String(activeCount);
+  badge.classList.toggle('show', activeCount > 0);
+  document.getElementById('duplexBanner').style.display = jobs.some(j => j.status === 'WaitingDuplexFlip') ? 'flex' : 'none';
+
+  const container = document.getElementById('jobsList');
+  if (!jobs.length) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:13px;">Очередь печати пуста.</div>';
+    return;
+  }
+  container.innerHTML = jobs.map(j => `
+    <div class="job-item">
+      <div style="min-width:0;">
+        <div class="job-title">#${j.id} · ${escapeHtml(j.name)}</div>
+        <div class="job-sub">${escapeHtml(j.status)} · ${j.progressPercent ?? 0}% · стр. ${j.currentPage ?? 0}/${j.totalPages ?? 0} · копий: ${j.copies ?? 1}${j.sourceHost ? ' · ' + escapeHtml(j.sourceHost) : ''} — ${escapeHtml(j.message)}</div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-sm" onclick="jobAction(${j.id}, 'reprint')">Повтор</button>
+        <button class="btn btn-sm" onclick="jobAction(${j.id}, 'reprint-last-page')">Посл. стр.</button>
+        <button class="btn btn-sm" onclick="jobAction(${j.id}, 'cancel')">Отменить</button>
+      </div>
+    </div>`).join('');
+}
+
+async function refreshAll() {
+  try {
+    const [st, jobs] = await Promise.all([api('/api/status'), api('/api/jobs')]);
+    applyStatus(st);
+    applyJobs(jobs);
+  } catch (e) {}
+}
+
+function setQrMode(mode) {
+  currentQrMode = mode === 'remote' ? 'remote' : 'lan';
+  const bLan = document.getElementById('qrModeLanBtn');
+  const bRem = document.getElementById('qrModeRemoteBtn');
+  if (bLan && bRem) {
+    bLan.className = currentQrMode === 'lan' ? 'btn btn-sm btn-primary' : 'btn btn-sm';
+    bLan.style.background = currentQrMode === 'lan' ? '' : 'transparent';
+    bRem.className = currentQrMode === 'remote' ? 'btn btn-sm btn-primary' : 'btn btn-sm';
+    bRem.style.background = currentQrMode === 'remote' ? '' : 'transparent';
+  }
+  loadQrInfo(false);
+}
+
+async function loadQrInfo(fresh = false) {
+  const params = new URLSearchParams();
+  if (fresh) params.set('fresh', '1');
+  if (currentQrMode === 'remote') params.set('mode', 'remote');
+  const qs = params.toString() ? ('?' + params.toString()) : '';
+  try {
+    const info = await api('/api/wifi/qr-info' + qs).catch(() => null);
+    if (info) {
+      if (info.svg && info.svg.includes('<svg')) {
+        document.getElementById('qrBox').innerHTML = info.svg;
+        document.getElementById('homeQrMini').innerHTML = info.svg;
+      }
+      const pinTxt = info.pin || '------';
+      document.getElementById('qrPinChip').textContent = pinTxt;
+      document.getElementById('homeQrPin').textContent = info.pin ? ('PIN: ' + info.pin) : 'PIN не получен';
+      const srcTag = info.fromRemote ? 'PIN получен автоматически с сервера печати по Wi-Fi' : 'Локальный PIN этого узла';
+      const remNote = info.remoteUrl ? ` · Туннель: ${info.remoteUrl}` : '';
+      document.getElementById('qrMetaLine').textContent =
+        `Сервер: ${info.serverHost || info.serverIp} (${info.serverIp}:${info.serverPort})${remNote} · ${srcTag}`;
+      document.getElementById('qrUrlLine').textContent = info.url || '';
+    }
+  } catch (e) {}
+}
+
+async function saveQuickProfile() {
+  if (!currentProfile) return;
+  const next = {
+    ...currentProfile,
+    tonerSave: document.getElementById('swTonerSave').checked,
+    manualDuplex: document.getElementById('swManualDuplex').checked,
+    fitToPage: document.getElementById('swFitPage').checked
+  };
+  currentProfile = await api('/api/profile', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(next) });
+  toast('Настройки обновлены');
+  refreshAll();
+}
+
+async function saveFullProfile() {
+  const base = currentProfile || {};
+  const paperKey = document.getElementById('profPaper').value;
+  const next = {
+    ...base,
+    preset: Number(document.getElementById('profPreset').value),
+    dithering: Number(document.getElementById('profDithering').value),
+    paper: PAPERS[paperKey] || PAPERS.A4,
+    nUp: Number(document.getElementById('profNUp').value),
+    orientation: Number(document.getElementById('profOrientation').value),
+    threshold: Number(document.getElementById('profThreshold').value),
+    tonerDensity: Number(document.getElementById('profDensity').value),
+    tonerSave: document.getElementById('swTonerSave').checked,
+    manualDuplex: document.getElementById('swManualDuplex').checked,
+    fitToPage: document.getElementById('swFitPage').checked
+  };
+  currentProfile = await api('/api/profile', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(next) });
+  toast('Профиль печати применён');
+  refreshAll();
+}
+
+async function printTestPage() {
+  try { await api('/api/testpage', { method:'POST' }); toast('Пробная страница отправлена в очередь'); refreshAll(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+async function cleanFuser() {
+  try { await api('/api/cleanfuser', { method:'POST' }); toast('Команда очистки печки отправлена'); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+async function resetToner() {
+  try { await api('/api/toner/reset', { method:'POST' }); toast('Счётчик тонера сброшен на 100%'); refreshAll(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+async function continueDuplex() {
+  try { await api('/api/duplex/continue', { method:'POST' }); toast('Запуск печати чётных страниц'); refreshAll(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+async function jobAction(id, action) {
+  try { await api(`/api/jobs/${id}/${action}`, { method:'POST' }); toast('Команда выполнена'); refreshAll(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+function setSelectedFiles(files) {
+  selectedFiles = Array.from(files || []);
+  const text = selectedFiles.length
+    ? selectedFiles.map(f => `${f.name} (${Math.max(1, Math.round(f.size/1024))} КБ)`).join(', ')
+    : 'Файлы не выбраны';
+  document.getElementById('selectedFilesLabel').textContent = text;
+  document.getElementById('homeFilesLabel').textContent = text;
+}
+function clearSelectedFiles() {
+  document.getElementById('fileInput').value = '';
+  setSelectedFiles([]);
+}
+
+async function sendQuickPrint(source) {
+  if (!selectedFiles.length) { toast('Выберите хотя бы один файл'); return; }
+  const btn = document.getElementById(source === 'home' ? 'btnHomePrint' : 'btnQuickPrint');
+  btn.disabled = true;
+  try {
+    const copiesEl = document.getElementById(source === 'home' ? 'homeCopies' : 'qpCopies');
+    const rangesEl = document.getElementById(source === 'home' ? 'homeRanges' : 'qpRanges');
+    const copies = Math.max(1, Math.min(99, Number(copiesEl.value) || 1));
+    const pageRanges = rangesEl.value.trim() || null;
+    const encoded = [];
+    for (const f of selectedFiles) {
+      const buf = await f.arrayBuffer();
+      encoded.push({ fileName: f.name, fileBytes: arrayBufferToBase64(buf), copies, pageRanges });
+    }
+    if (encoded.length === 1) {
+      await api('/api/quickprint-file', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(encoded[0]) });
+    } else {
+      await api('/api/quickprint-batch', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ jobName: null, files: encoded, copies, pageRanges }) });
+    }
+    toast('Отправлено в очередь печати');
+    clearSelectedFiles();
+    switchTab('queue');
+    refreshAll();
+  } catch (e) {
+    toast('Ошибка печати: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadWifiState() {
+  try {
+    const [cfg, clients] = await Promise.all([
+      api('/api/wifi/config'),
+      api('/api/wifi/clients').catch(() => [])
+    ]);
+    await loadQrInfo(false);
+
+    document.getElementById('wifiRole').value = cfg.role || 'LocalUsb';
+    document.getElementById('wifiDisplayName').value = cfg.server?.displayName || '';
+    document.getElementById('wifiPort').value = cfg.listenPort || 16310;
+    document.getElementById('wifiDiscoveryPort').value = cfg.discoveryPort || 16311;
+    document.getElementById('wifiWolEnabled').checked = !!cfg.client?.wol?.enabled;
+    document.getElementById('wifiWolWait').value = cfg.client?.wol?.wakeWaitSeconds || 35;
+
+    document.getElementById('pinCode').textContent = cfg.server?.activePin || '------';
+    document.getElementById('pinTtl').textContent = String(cfg.server?.activePinTtlSeconds || 0);
+    document.getElementById('serverNetInfo').textContent = `IP: ${cfg.server?.localIp || '—'} · MAC: ${cfg.server?.primaryMac || '—'}`;
+
+    document.getElementById('clientsList').innerHTML = (clients && clients.length)
+      ? clients.map(c => `<div class="job-item" style="margin-bottom:6px;padding:8px 10px;"><div><b>${escapeHtml(c.clientName)}</b> <span style="color:var(--muted);font-size:11px;">(${escapeHtml(c.clientId)})</span></div><button class="btn btn-sm" onclick="revokeClient('${escapeHtml(c.clientId)}')">Отозвать</button></div>`).join('')
+      : '<span style="color:var(--muted);font-size:12px;">Нет привязанных клиентов.</span>';
+
+    const ps = cfg.client?.pairedServer;
+    document.getElementById('pairedServerInfo').innerHTML = ps
+      ? `Привязан к: <b>${escapeHtml(ps.hostName)}</b> (${escapeHtml(ps.lastKnownIp)}:${ps.port}, MAC ${escapeHtml(ps.macAddress || '—')})`
+      : 'Удалённый сервер не привязан.';
+    if (cfg.client?.lastEnteredIp && !document.getElementById('connectIp').value) {
+      document.getElementById('connectIp').value = cfg.client.lastEnteredIp;
+    }
+
+    const savedRemote = ps?.remoteUrl || cfg.server?.publicUrl || '';
+    const remInp = document.getElementById('remoteTunnelUrl');
+    if (remInp && document.activeElement !== remInp && !remInp.value && savedRemote) {
+      remInp.value = savedRemote;
+    }
+    const remStatEl = document.getElementById('remoteTunnelStatus');
+    if (remStatEl) {
+      remStatEl.textContent = savedRemote
+        ? `Активный HTTPS-туннель: ${savedRemote}`
+        : 'Туннель не задан (работает локальная сеть 192.168.x.x; tuna.exe установлен на ноутбуке)';
+    }
+    const remPill = document.getElementById('remoteTunnelPill');
+    const remPillText = document.getElementById('remoteTunnelPillText');
+    if (remPill && remPillText) {
+      if (savedRemote) {
+        remPill.className = 'pill ok';
+        remPillText.textContent = 'Настроен';
+      } else {
+        remPill.className = 'pill warn';
+        remPillText.textContent = 'Требуется URL';
+      }
+    }
+  } catch (e) {
+    toast('Ошибка загрузки Wi-Fi: ' + e.message);
+  }
+}
+
+async function saveRemoteTunnelUrl() {
+  try {
+    const val = document.getElementById('remoteTunnelUrl').value.trim();
+    const r = await api('/api/wifi/remote-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ remoteUrl: val })
+    });
+    toast(r.reachable
+      ? ('HTTPS-туннель сохранён и доступен: ' + r.remoteUrl)
+      : ('URL туннеля сохранён: ' + (r.remoteUrl || 'очищен')));
+    loadWifiState();
+    loadQrInfo(false);
+  } catch (e) {
+    toast('Ошибка туннеля: ' + e.message);
+  }
+}
+
+async function saveWifiConfig() {
+  try {
+    const body = {
+      role: document.getElementById('wifiRole').value,
+      listenPort: Number(document.getElementById('wifiPort').value) || 16310,
+      discoveryPort: Number(document.getElementById('wifiDiscoveryPort').value) || 16311,
+      displayName: document.getElementById('wifiDisplayName').value.trim() || null,
+      wolEnabled: document.getElementById('wifiWolEnabled').checked,
+      wakeWaitSeconds: Number(document.getElementById('wifiWolWait').value) || 35
+    };
+    await api('/api/wifi/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    toast('Wi-Fi настройки сохранены');
+    loadWifiState();
+    refreshAll();
+  } catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+async function generatePin() {
+  try {
+    const r = await api('/api/wifi/pin', { method:'POST' });
+    document.getElementById('pinCode').textContent = r.pin;
+    document.getElementById('pinTtl').textContent = String(r.ttlSeconds || 300);
+    toast('Сгенерирован новый PIN: ' + r.pin);
+    loadWifiState();
+  } catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+async function revokeClient(id) {
+  try { await api(`/api/wifi/clients/${encodeURIComponent(id)}/revoke`, { method:'POST' }); toast('Клиент отозван'); loadWifiState(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+async function discoverServers() {
+  toast('Поиск серверов в локальной сети...');
+  try {
+    const list = await api('/api/wifi/discover', { method:'POST' });
+    const box = document.getElementById('discoveredList');
+    if (!list.length) {
+      box.innerHTML = '<div style="color:var(--muted);font-size:12px;">Серверы Canon LBP2900 не найдены в сети.</div>';
+      return;
+    }
+    box.innerHTML = list.map(s => `
+      <div class="job-item" style="margin-bottom:6px;padding:8px 12px;">
+        <div><b>${escapeHtml(s.hostName)}</b> · ${escapeHtml(s.ipAddress)}:${s.port} · ${escapeHtml(s.printerHealth)}</div>
+        <button class="btn btn-sm" onclick="document.getElementById('connectIp').value='${escapeHtml(s.ipAddress)}'">Выбрать IP</button>
+      </div>`).join('');
+  } catch (e) { toast('Ошибка поиска: ' + e.message); }
+}
+
+async function connectServer() {
+  try {
+    const ip = document.getElementById('connectIp').value.trim();
+    const pin = document.getElementById('connectPin').value.trim();
+    if (!ip || !pin) { toast('Укажите IP и PIN'); return; }
+    await api('/api/wifi/connect', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ipAddress: ip, port: 16310, pin }) });
+    toast('Успешно привязано к ' + ip);
+    loadWifiState();
+    refreshAll();
+  } catch (e) { toast('Ошибка привязки: ' + e.message); }
+}
+
+async function disconnectServer() {
+  try { await api('/api/wifi/disconnect', { method:'POST' }); toast('Сервер отвязан'); loadWifiState(); refreshAll(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+async function testWol() {
+  toast('Отправка Wake-on-LAN пакета...');
+  try { const r = await api('/api/wifi/wol-test', { method:'POST' }); toast(r.message || 'Готово'); }
+  catch (e) { toast('Ошибка WoL: ' + e.message); }
+}
+
+async function flushSpool() {
+  try { const r = await api('/api/wifi/spool/flush', { method:'POST' }); toast('Доставлено заданий из буфера: ' + (r.delivered ?? 0)); refreshAll(); }
+  catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+async function loadUpdateConfig() {
+  try {
+    const u = await api('/api/update/config');
+    document.getElementById('updateStatusText').textContent = 'Версия v' + (u.currentVersion || '2.0.0');
+    const repo = u.githubRepo || 'DMITR-laba/canon-lbp2900';
+    const repoText = document.getElementById('ghRepoText');
+    const repoLink = document.getElementById('ghRepoLink');
+    if (repoText) repoText.textContent = repo;
+    if (repoLink) repoLink.href = 'https://github.com/' + repo;
+    document.getElementById('ghChannelSelect').value = u.channel || 'stable';
+    document.getElementById('ghAutoCheck').checked = u.autoCheck !== false;
+  } catch (e) {}
+}
+
+async function saveUpdateConfig(silent = false) {
+  try {
+    const body = {
+      channel: document.getElementById('ghChannelSelect').value,
+      autoCheck: document.getElementById('ghAutoCheck').checked
+    };
+    await api('/api/update/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (!silent) toast('Параметры обновлений сохранены');
+    loadUpdateConfig();
+  } catch (e) { toast('Ошибка сохранения: ' + e.message); }
+}
+
+async function checkGithubUpdates() {
+  try {
+    await saveUpdateConfig(true);
+    toast('Проверка релизов GitHub...');
+    const r = await api('/api/update/check');
+    const box = document.getElementById('updateReleaseBox');
+    const btnApply = document.getElementById('btnApplyUpdate');
+    const pill = document.getElementById('updateStatusPill');
+    const pillTxt = document.getElementById('updateStatusText');
+    box.style.display = 'block';
+    const notes = r.changelog ? escapeHtml(r.changelog).replace(/\n/g, '<br>') : 'Описание изменений отсутствует.';
+    box.innerHTML =
+      `<div><b>Текущая:</b> v${escapeHtml(r.currentVersion)} · <b>Последняя на GitHub:</b> ${escapeHtml(r.tagName)}</div>` +
+      `<div style="color:var(--muted);margin:4px 0;">Ассеты: exe=${r.hasExeAsset ? 'да' : 'нет'}, apk=${r.hasApkAsset ? 'да' : 'нет'}, SHA256=${r.hasSha256Sums ? 'да' : 'нет'}</div>` +
+      `<div style="margin-top:6px;">${notes}</div>`;
+    if (r.updateAvailable) {
+      pill.className = 'pill ok';
+      pillTxt.textContent = 'Доступно ' + r.tagName;
+      btnApply.style.display = r.hasExeAsset ? 'inline-flex' : 'none';
+      toast('Доступно обновление ' + r.tagName);
+    } else {
+      pill.className = 'pill info';
+      pillTxt.textContent = 'Актуально · v' + r.currentVersion;
+      btnApply.style.display = 'none';
+      toast('Установлена актуальная версия v' + r.currentVersion);
+    }
+  } catch (e) {
+    toast('Проверка GitHub: ' + e.message);
+  }
+}
+
+async function applyGithubUpdate() {
+  try {
+    toast('Скачивание обновления и проверка SHA-256...');
+    const r = await api('/api/update/apply', { method:'POST' });
+    toast('Обновлено до ' + r.version + ', перезапуск службы...');
+  } catch (e) {
+    toast('Ошибка обновления: ' + e.message);
+  }
+}
+
+function bindDropZone(el) {
+  if (!el) return;
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag'));
+  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); setSelectedFiles(e.dataTransfer.files); });
+}
+bindDropZone(document.getElementById('dropZone'));
+bindDropZone(document.getElementById('homeDropZone'));
+document.getElementById('fileInput').addEventListener('change', e => setSelectedFiles(e.target.files));
+
+refreshAll();
+loadQrInfo(false);
+setInterval(refreshAll, 2000);
+</script>
+</body>
+</html>

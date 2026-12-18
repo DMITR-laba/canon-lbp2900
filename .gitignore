@@ -1,0 +1,16 @@
+# Rust & Cargo
+/target
+**/*.rs.bk
+*.pdb
+
+# Android build artifacts & local signing keystore (NEVER commit secrets!)
+/android/build
+/android/dist
+/android/*.jks
+/android/*.keystore
+
+# Updater temporary binaries & local design scratch
+*.bak.exe
+*.new.exe
+/design-mockups.html
+desktop-ui.zip
