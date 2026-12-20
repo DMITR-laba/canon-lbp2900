@@ -9,6 +9,8 @@ canon-view-logic = { path = "../canon-view-logic" }
 ipp-bridge = { path = "../ipp-bridge" }
 usb-transport = { path = "../usb-transport" }
 gpui-kit = "1.0.0"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png"] }
 rfd = "0.15"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
@@ -22,6 +24,7 @@ windows = { version = "0.58", features = [
     "Win32_System_Com",
     "Win32_System_LibraryLoader",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",

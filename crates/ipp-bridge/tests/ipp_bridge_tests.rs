@@ -371,6 +371,25 @@ fn smart_qr_url_and_connect_landing_include_deep_link_and_apk() {
     assert!(html.contains("/download/android.apk"));
 }
 
+#[test]
+fn qr_matrix_and_preview_helpers_work() {
+    let (w, mods) = capt_core::render_qr_matrix("http://192.168.0.107:16310/connect?pin=123456")
+        .expect("render_qr_matrix");
+    assert!(w >= 25);
+    assert_eq!(mods.len(), w * w);
+    assert!(mods.iter().any(|&m| m));
+
+    let page = PrintPageData {
+        mono_1bpp: Arc::new(vec![0xAAu8; 588 * 200]),
+        line_size_bytes: 588,
+        line_count: 200,
+    };
+    let (png, toner) = ipp_bridge::server::render_mono_page_to_png_preview(&page, 180, 254)
+        .expect("render_mono_page_to_png_preview");
+    assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
+    assert!(toner > 0.5);
+}
+
 fn minimal_valid_pdf() -> &'static [u8] {
     b"%PDF-1.4\n\
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\

@@ -73,6 +73,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/quickprint", post(post_quickprint))
         .route("/api/quickprint-file", post(post_quickprint_file))
         .route("/api/quickprint-batch", post(post_quickprint_batch))
+        .route("/api/preview-capt", post(post_preview_capt))
         .route("/api/wifi/ping", get(get_wifi_ping))
         .route("/api/wifi/pair", post(post_wifi_pair))
         .route("/api/wifi/config", get(get_wifi_config).post(post_wifi_config))
@@ -164,6 +165,7 @@ fn is_local_only_endpoint(path: &str, method: &Method) -> bool {
                 | "/api/history"
                 | "/api/logs"
                 | "/api/ui/prefs"
+                | "/api/preview-capt"
         )
 }
 
@@ -2803,6 +2805,142 @@ struct UiPrefsPostRequest {
     toast_enabled: Option<bool>,
     taskbar_progress: Option<bool>,
     window: Option<capt_core::WindowStateConfig>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PreviewCaptRequest {
+    file_name: Option<String>,
+    #[serde(deserialize_with = "de_bytes_b64_or_vec")]
+    file_bytes: Vec<u8>,
+    #[serde(default = "default_one")]
+    page: i32,
+    #[serde(default = "default_preview_threshold")]
+    threshold: i32,
+    #[serde(default)]
+    grid_boost: bool,
+    #[serde(default)]
+    preset: i32,
+}
+
+fn default_preview_threshold() -> i32 {
+    135
+}
+
+pub fn render_mono_page_to_png_preview(page: &PrintPageData, dst_w: u32, dst_h: u32) -> Result<(Vec<u8>, f64), String> {
+    use image::{GrayImage, ImageFormat, Luma};
+    let src_w = (page.line_size_bytes.max(1) as usize) * 8;
+    let src_h = page.line_count.max(1) as usize;
+    let mut img = GrayImage::new(dst_w, dst_h);
+
+    let mut total_black: u64 = 0;
+    let mut total_sampled: u64 = 0;
+    let stride = page.line_size_bytes.max(1) as usize;
+    let buf = page.mono_1bpp.as_slice();
+
+    for dy in 0..dst_h {
+        let sy0 = (dy as usize * src_h) / dst_h as usize;
+        let sy1 = (((dy + 1) as usize * src_h) / dst_h as usize).max(sy0 + 1).min(src_h);
+        for dx in 0..dst_w {
+            let sx0 = (dx as usize * src_w) / dst_w as usize;
+            let sx1 = (((dx + 1) as usize * src_w) / dst_w as usize).max(sx0 + 1).min(src_w);
+            let mut dark_hits = 0usize;
+            let mut count = 0usize;
+            let step_y = ((sy1 - sy0) / 4).max(1);
+            let step_x = ((sx1 - sx0) / 4).max(1);
+            let mut y = sy0;
+            while y < sy1 {
+                let row_off = y * stride;
+                let mut x = sx0;
+                while x < sx1 {
+                    let byte_idx = row_off + (x >> 3);
+                    if byte_idx < buf.len() {
+                        let bit = (buf[byte_idx] >> (7 - (x & 7))) & 1;
+                        if bit != 0 {
+                            dark_hits += 1;
+                        }
+                        count += 1;
+                    }
+                    x += step_x;
+                }
+                y += step_y;
+            }
+            total_black += dark_hits as u64;
+            total_sampled += count as u64;
+            // Preserve thin grid lines: if >= 18% of sampled 1-bit pixels are dark, draw dark pixel
+            let shade = if count == 0 {
+                255u8
+            } else if dark_hits * 100 >= count * 18 {
+                let ratio = (dark_hits as f32) / (count as f32);
+                ((1.0 - ratio.min(1.0) * 0.92) * 255.0) as u8
+            } else {
+                255u8
+            };
+            img.put_pixel(dx, dy, Luma([shade]));
+        }
+    }
+
+    let coverage = if total_sampled > 0 {
+        (total_black as f64) / (total_sampled as f64) * 100.0
+    } else {
+        0.0
+    };
+    let toner_est = (coverage * 0.045 + 0.05).max(0.05);
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, ImageFormat::Png)
+        .map_err(|e| format!("Ошибка кодирования PNG-превью: {e}"))?;
+    Ok((out.into_inner(), (toner_est * 100.0).round() / 100.0))
+}
+
+async fn post_preview_capt(
+    Json(req): Json<PreviewCaptRequest>,
+) -> impl IntoResponse {
+    let page_num = req.page.max(1);
+    let mut prof = PrintProfile::from_preset(capt_core::PrintPreset::from_u8(req.preset.max(0) as u8));
+    prof.threshold = req.threshold.clamp(40, 235);
+    if req.grid_boost {
+        prof.threshold = prof.threshold.max(195);
+        prof.toner_density = 15;
+        prof.toner_save = false;
+    }
+
+    let pages = match UniversalDocumentRenderer::render_async(
+        &req.file_bytes,
+        &prof,
+        None,
+        req.file_name.as_deref(),
+        &[(page_num, page_num)],
+        1,
+    )
+    .await
+    {
+        Ok(p) => p,
+        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e }))).into_response(),
+    };
+
+    let Some(first) = pages.first() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Выбранная страница отсутствует в документе." })),
+        )
+            .into_response();
+    };
+
+    let (png_bytes, toner_est) = match render_mono_page_to_png_preview(first, 360, 508) {
+        Ok(v) => v,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e }))).into_response(),
+    };
+
+    let png_b64 = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
+    Json(serde_json::json!({
+        "pngBase64": png_b64,
+        "page": page_num,
+        "tonerEstimatePercent": toner_est,
+        "width": 360,
+        "height": 508,
+        "threshold": prof.threshold,
+    }))
+    .into_response()
 }
 
 async fn get_ui_prefs(State(state): State<Arc<AppState>>) -> impl IntoResponse {

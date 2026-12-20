@@ -1,9 +1,15 @@
-use reqwest::blocking::{multipart, Client};
+use base64::Engine as _;
+use canon_view_logic::{select_route, RouteState, RttSample};
+use image::{ImageFormat, Rgb, RgbImage};
+use reqwest::blocking::Client;
 use serde::Deserialize;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+const MAX_RTT_SAMPLES: usize = 60;
+
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusSnapshot {
@@ -41,6 +47,7 @@ pub struct StatusSnapshot {
     pub profile: ProfileSnapshot,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileSnapshot {
@@ -52,8 +59,11 @@ pub struct ProfileSnapshot {
     pub manual_duplex: bool,
     #[serde(default)]
     pub n_up: i32,
+    #[serde(default)]
+    pub threshold: i32,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JobItem {
@@ -77,6 +87,7 @@ pub struct JobItem {
     pub source_host: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItem {
@@ -94,6 +105,7 @@ pub struct HistoryItem {
     pub status: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DailyItem {
@@ -103,6 +115,7 @@ pub struct DailyItem {
     pub pages: u32,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ForecastSnapshot {
@@ -112,6 +125,7 @@ pub struct ForecastSnapshot {
     pub estimated_days_left: Option<u32>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistorySnapshot {
@@ -123,6 +137,7 @@ pub struct HistorySnapshot {
     pub forecast: ForecastSnapshot,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LogItem {
@@ -134,6 +149,7 @@ pub struct LogItem {
     pub message: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LogsSnapshot {
@@ -143,6 +159,7 @@ pub struct LogsSnapshot {
     pub log_file: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateConfigSnapshot {
@@ -156,6 +173,7 @@ pub struct UpdateConfigSnapshot {
     pub auto_check: bool,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateCheckSnapshot {
@@ -175,6 +193,7 @@ pub struct UpdateCheckSnapshot {
     pub changelog: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QrInfoSnapshot {
@@ -188,7 +207,7 @@ pub struct QrInfoSnapshot {
     pub remote_url: Option<String>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct UiSnapshot {
     pub online: bool,
     pub status: StatusSnapshot,
@@ -198,12 +217,63 @@ pub struct UiSnapshot {
     pub update_cfg: UpdateConfigSnapshot,
     pub update_check: Option<UpdateCheckSnapshot>,
     pub qr_info: QrInfoSnapshot,
+    pub rtt_history: Vec<RttSample>,
+    pub last_lan_ms: Option<u32>,
+    pub last_tuna_ms: Option<u32>,
+    pub active_route: RouteState,
     pub last_notice: Option<String>,
+}
+
+impl Default for UiSnapshot {
+    fn default() -> Self {
+        Self {
+            online: false,
+            status: StatusSnapshot::default(),
+            jobs: Vec::new(),
+            history: HistorySnapshot::default(),
+            logs: LogsSnapshot::default(),
+            update_cfg: UpdateConfigSnapshot::default(),
+            update_check: None,
+            qr_info: QrInfoSnapshot::default(),
+            rtt_history: Vec::new(),
+            last_lan_ms: None,
+            last_tuna_ms: None,
+            active_route: RouteState::LocalUsb,
+            last_notice: None,
+        }
+    }
+}
+
+pub fn encode_qr_png(text: &str, scale: u32) -> Result<Vec<u8>, String> {
+    let (w, mods) = capt_core::render_qr_matrix(text)?;
+    let s = scale.max(2);
+    let px_w = (w as u32) * s;
+    let mut img = RgbImage::from_pixel(px_w, px_w, Rgb([255, 255, 255]));
+    for y in 0..w {
+        for x in 0..w {
+            if mods[y * w + x] {
+                let x0 = (x as u32) * s;
+                let y0 = (y as u32) * s;
+                for dy in 0..s {
+                    for dx in 0..s {
+                        img.put_pixel(x0 + dx, y0 + dy, Rgb([20, 22, 28]));
+                    }
+                }
+            }
+        }
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, ImageFormat::Png)
+        .map_err(|e| format!("QR PNG error: {e}"))?;
+    Ok(out.into_inner())
 }
 
 pub struct BridgeClient {
     base_url: String,
     client: Client,
+    probe_client: Client,
+    poll_tick: Mutex<u64>,
+    auto_checked_once: Mutex<bool>,
     pub snapshot: Arc<Mutex<UiSnapshot>>,
 }
 
@@ -214,9 +284,17 @@ impl BridgeClient {
             .timeout(Duration::from_secs(6))
             .build()
             .expect("reqwest blocking client");
+        let probe_client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_millis(1200))
+            .build()
+            .expect("reqwest probe client");
         Arc::new(Self {
             base_url: format!("http://127.0.0.1:{port}"),
             client,
+            probe_client,
+            poll_tick: Mutex::new(0),
+            auto_checked_once: Mutex::new(false),
             snapshot: Arc::new(Mutex::new(UiSnapshot::default())),
         })
     }
@@ -225,7 +303,21 @@ impl BridgeClient {
         &self.base_url
     }
 
+    fn probe_url_rtt(&self, url: &str) -> Option<u32> {
+        let t0 = Instant::now();
+        match self.probe_client.get(url).send() {
+            Ok(resp) if resp.status().is_success() => Some(t0.elapsed().as_millis().max(1) as u32),
+            _ => None,
+        }
+    }
+
     pub fn refresh_once(&self) -> (Option<u64>, Option<(String, String)>) {
+        let tick = {
+            let mut g = self.poll_tick.lock().unwrap();
+            *g = g.wrapping_add(1);
+            *g
+        };
+
         let mut toast: Option<(String, String)> = None;
         let status_res = self
             .client
@@ -257,14 +349,48 @@ impl BridgeClient {
             .send()
             .and_then(|r| r.json::<UpdateConfigSnapshot>());
 
-        let qr_res = self
-            .client
-            .get(format!("{}/api/wifi/qr-info", self.base_url))
-            .send()
-            .and_then(|r| r.json::<QrInfoSnapshot>());
+        let qr_res = if tick == 1 || tick % 6 == 0 {
+            Some(
+                self.client
+                    .get(format!("{}/api/wifi/qr-info", self.base_url))
+                    .send()
+                    .and_then(|r| r.json::<QrInfoSnapshot>()),
+            )
+        } else {
+            None
+        };
 
+        // Measure LAN / Tuna RTT outside snapshot mutex
+        let (role_copy, remote_ip_copy, remote_url_copy, prev_tuna) = {
+            let g = self.snapshot.lock().unwrap();
+            (
+                g.status.role.clone(),
+                g.status.remote_ip.clone(),
+                g.status.remote_url.clone(),
+                g.last_tuna_ms,
+            )
+        };
+        let lan_ms = if role_copy.eq_ignore_ascii_case("WifiClient") {
+            remote_ip_copy
+                .as_deref()
+                .filter(|ip| !ip.trim().is_empty())
+                .and_then(|ip| self.probe_url_rtt(&format!("http://{ip}:16310/api/wifi/ping")))
+        } else {
+            None
+        };
+        let tuna_ms = if tick == 1 || tick % 5 == 0 {
+            remote_url_copy
+                .as_deref()
+                .filter(|u| !u.trim().is_empty())
+                .and_then(|u| self.probe_url_rtt(&format!("{}/api/wifi/ping", u.trim_end_matches('/'))))
+        } else {
+            prev_tuna
+        };
+
+        let mut should_auto_check = false;
         let mut guard = self.snapshot.lock().unwrap();
         let prev_health = guard.status.health.clone();
+        let prev_route = guard.active_route;
         let prev_waiting_duplex = guard.jobs.iter().any(|j| j.status == "WaitingDuplexFlip");
 
         if let Ok(st) = status_res {
@@ -280,6 +406,24 @@ impl BridgeClient {
             guard.status = st;
         } else {
             guard.online = false;
+        }
+
+        let new_route = select_route(&guard.status.role, lan_ms, tuna_ms);
+        guard.last_lan_ms = lan_ms;
+        guard.last_tuna_ms = tuna_ms;
+        guard.active_route = new_route;
+        if guard.status.role.eq_ignore_ascii_case("WifiClient") {
+            guard.rtt_history.push(RttSample { lan_ms, tuna_ms });
+            if guard.rtt_history.len() > MAX_RTT_SAMPLES {
+                let excess = guard.rtt_history.len() - MAX_RTT_SAMPLES;
+                guard.rtt_history.drain(0..excess);
+            }
+            if tick > 2 && prev_route == RouteState::Lan && new_route == RouteState::TunaFailover {
+                toast = Some((
+                    "Auto-Failover".into(),
+                    "LAN недоступен — трафик переведён на Tuna HTTPS".into(),
+                ));
+            }
         }
 
         let mut taskbar_pct: Option<u64> = None;
@@ -303,10 +447,22 @@ impl BridgeClient {
             guard.logs = l;
         }
         if let Ok(u) = upd_res {
+            if u.auto_check {
+                let mut ac = self.auto_checked_once.lock().unwrap();
+                if !*ac {
+                    *ac = true;
+                    should_auto_check = true;
+                }
+            }
             guard.update_cfg = u;
         }
-        if let Ok(q) = qr_res {
+        if let Some(Ok(q)) = qr_res {
             guard.qr_info = q;
+        }
+        drop(guard);
+
+        if should_auto_check {
+            let _ = self.check_updates();
         }
 
         (taskbar_pct, toast)
@@ -343,12 +499,20 @@ impl BridgeClient {
         Ok(())
     }
 
-    pub fn save_profile(&self, preset: i32, toner_save: bool, manual_duplex: bool, n_up: i32) -> Result<(), String> {
+    pub fn save_profile(
+        &self,
+        preset: i32,
+        toner_save: bool,
+        manual_duplex: bool,
+        n_up: i32,
+        threshold: i32,
+    ) -> Result<(), String> {
         let body = serde_json::json!({
             "preset": preset,
             "tonerSave": toner_save,
             "manualDuplex": manual_duplex,
             "nUp": n_up,
+            "threshold": threshold.clamp(40, 235),
         });
         self.client
             .post(format!("{}/api/profile", self.base_url))
@@ -369,6 +533,24 @@ impl BridgeClient {
             .json(&body)
             .send()
             .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn generate_new_pin(&self) -> Result<(), String> {
+        let _ = self
+            .client
+            .post(format!("{}/api/wifi/pin", self.base_url))
+            .send()
+            .map_err(|e| e.to_string())?;
+        if let Ok(q) = self
+            .client
+            .get(format!("{}/api/wifi/qr-info", self.base_url))
+            .send()
+            .and_then(|r| r.json::<QrInfoSnapshot>())
+        {
+            self.snapshot.lock().unwrap().qr_info = q;
+        }
+        self.set_notice("PIN и QR-код обновлены (15 мин)");
         Ok(())
     }
 
@@ -396,6 +578,20 @@ impl BridgeClient {
         Ok(info)
     }
 
+    pub fn apply_update(&self) -> Result<(), String> {
+        let resp = self
+            .client
+            .post(format!("{}/api/update/apply", self.base_url))
+            .timeout(Duration::from_secs(90))
+            .send()
+            .map_err(|e| e.to_string())?;
+        if !resp.status().is_success() {
+            return Err(format!("HTTP {}", resp.status()));
+        }
+        self.set_notice("Обновление установлено, выполняется перезапуск...");
+        Ok(())
+    }
+
     pub fn wake_server(&self) -> Result<(), String> {
         self.client
             .post(format!("{}/api/wifi/wol-test", self.base_url))
@@ -405,26 +601,83 @@ impl BridgeClient {
         Ok(())
     }
 
-    pub fn print_file(&self, path: &Path, copies: u32, page_ranges: &str, n_up: i32, preset: i32, manual_duplex: bool, toner_save: bool) -> Result<(), String> {
+    pub fn fetch_capt_preview(
+        &self,
+        path: &Path,
+        page: u32,
+        threshold: i32,
+        grid_boost: bool,
+        preset: i32,
+    ) -> Result<(Vec<u8>, f64), String> {
         let file_name = path
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("document.pdf")
             .to_string();
         let bytes = std::fs::read(path).map_err(|e| format!("Не удалось прочитать файл: {e}"))?;
-        let part = multipart::Part::bytes(bytes).file_name(file_name.clone());
-        let form = multipart::Form::new()
-            .part("file", part)
-            .text("copies", copies.max(1).to_string())
-            .text("pageRanges", page_ranges.trim().to_string())
-            .text("nUp", n_up.to_string())
-            .text("preset", preset.to_string())
-            .text("manualDuplex", manual_duplex.to_string())
-            .text("tonerSave", toner_save.to_string());
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        let body = serde_json::json!({
+            "fileName": file_name,
+            "fileBytes": b64,
+            "page": page.max(1),
+            "threshold": threshold.clamp(40, 235),
+            "gridBoost": grid_boost,
+            "preset": preset,
+        });
+        let resp = self
+            .client
+            .post(format!("{}/api/preview-capt", self.base_url))
+            .json(&body)
+            .timeout(Duration::from_secs(20))
+            .send()
+            .map_err(|e| e.to_string())?;
+        if !resp.status().is_success() {
+            return Err(format!("Ошибка предпросмотра: HTTP {}", resp.status()));
+        }
+        let val: serde_json::Value = resp.json().map_err(|e| e.to_string())?;
+        let png_b64 = val
+            .get("pngBase64")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "Пустой ответ предпросмотра".to_string())?;
+        let png_bytes = base64::engine::general_purpose::STANDARD
+            .decode(png_b64)
+            .map_err(|e| format!("Ошибка декодирования PNG: {e}"))?;
+        let toner = val
+            .get("tonerEstimatePercent")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        Ok((png_bytes, toner))
+    }
+
+    pub fn print_file(
+        &self,
+        path: &Path,
+        copies: u32,
+        page_ranges: &str,
+        n_up: i32,
+        preset: i32,
+        threshold: i32,
+        manual_duplex: bool,
+        toner_save: bool,
+    ) -> Result<(), String> {
+        let _ = self.save_profile(preset, toner_save, manual_duplex, n_up, threshold);
+        let file_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("document.pdf")
+            .to_string();
+        let bytes = std::fs::read(path).map_err(|e| format!("Не удалось прочитать файл: {e}"))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        let body = serde_json::json!({
+            "fileName": file_name,
+            "fileBytes": b64,
+            "copies": copies.max(1),
+            "pageRanges": if page_ranges.trim().is_empty() { serde_json::Value::Null } else { serde_json::Value::String(page_ranges.trim().to_string()) },
+        });
         let resp = self
             .client
             .post(format!("{}/api/quickprint-file", self.base_url))
-            .multipart(form)
+            .json(&body)
             .timeout(Duration::from_secs(60))
             .send()
             .map_err(|e| e.to_string())?;

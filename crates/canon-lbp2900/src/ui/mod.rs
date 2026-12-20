@@ -3,9 +3,10 @@ pub mod theme;
 
 use crate::tray;
 use crate::win_shell::{self, APP_WINDOW_TITLE};
-use bridge_client::{BridgeClient, UiSnapshot};
+use bridge_client::{encode_qr_png, BridgeClient, UiSnapshot};
 use canon_view_logic::{
-    filter_commands, filter_history, filter_logs, normalize_bars, Page, PaletteAction, ThemeMode,
+    filter_commands, filter_history, filter_logs, format_selected_pages, normalize_bars, Page,
+    PaletteAction, RouteState, ThemeMode,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -17,6 +18,8 @@ use theme::UiTheme;
 
 actions!(canon_studio, [TogglePalette, CloseOverlay, QuitApp]);
 
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub struct CanonStudioView {
     bridge: Arc<BridgeClient>,
     snapshot: UiSnapshot,
@@ -24,16 +27,28 @@ pub struct CanonStudioView {
     theme_mode: ThemeMode,
     palette_open: bool,
     palette_query: String,
+    palette_selected: usize,
     hist_filter: &'static str,
     log_level: &'static str,
     selected_file: Option<PathBuf>,
     copies: u32,
     n_up: i32,
     preset: i32,
+    threshold: i32,
+    grid_boost: bool,
+    preview_page: u32,
+    selected_pages: Vec<u32>,
+    preview_image: Option<Arc<Image>>,
+    preview_toner_est: Option<f64>,
+    preview_loading: bool,
+    qr_image: Option<Arc<Image>>,
+    qr_last_url: String,
+    duplex_step: u8,
     toner_save: bool,
     manual_duplex: bool,
     toast_enabled: bool,
     taskbar_progress: bool,
+    compact_mode: bool,
     mica_applied: bool,
     focus_handle: FocusHandle,
 }
@@ -47,7 +62,6 @@ impl CanonStudioView {
         let focus_handle = cx.focus_handle();
         let snap = bridge.snapshot.lock().unwrap().clone();
 
-        // Poll bridge snapshot in a background task and refresh UI every second
         let bg_bridge = Arc::clone(&bridge);
         cx.spawn(async move |this, cx| {
             let taskbar = win_shell::TaskbarProgress::new();
@@ -57,6 +71,7 @@ impl CanonStudioView {
                 let keep_going = this
                     .update(cx, |view, cx| {
                         view.snapshot = updated;
+                        view.ensure_qr_image();
                         if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
                             if !view.mica_applied {
                                 win_shell::apply_win11_backdrop(hwnd, view.theme_mode == ThemeMode::Dark);
@@ -93,19 +108,63 @@ impl CanonStudioView {
             theme_mode: initial_theme,
             palette_open: false,
             palette_query: String::new(),
+            palette_selected: 0,
             hist_filter: "all",
             log_level: "ALL",
             selected_file: None,
             copies: 1,
             n_up: 1,
             preset: 0,
+            threshold: 135,
+            grid_boost: false,
+            preview_page: 1,
+            selected_pages: vec![1],
+            preview_image: None,
+            preview_toner_est: None,
+            preview_loading: false,
+            qr_image: None,
+            qr_last_url: String::new(),
+            duplex_step: 2,
             toner_save: false,
             manual_duplex: true,
             toast_enabled: true,
             taskbar_progress: true,
+            compact_mode: false,
             mica_applied: false,
             focus_handle,
         }
+    }
+
+    fn ensure_qr_image(&mut self) {
+        let url = self
+            .snapshot
+            .qr_info
+            .connect_url
+            .clone()
+            .filter(|u| !u.trim().is_empty())
+            .or_else(|| self.snapshot.status.remote_url.clone().filter(|u| !u.trim().is_empty()))
+            .unwrap_or_default();
+        if url.is_empty() || url == self.qr_last_url {
+            return;
+        }
+        if let Ok(png) = encode_qr_png(&url, 5) {
+            self.qr_image = Some(Arc::new(Image::from_bytes(ImageFormat::Png, png)));
+            self.qr_last_url = url;
+        }
+    }
+
+    fn toggle_compact_widget(&mut self, cx: &mut Context<Self>) {
+        self.compact_mode = !self.compact_mode;
+        if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
+            if self.compact_mode {
+                win_shell::resize_window(hwnd, 340, 238);
+                win_shell::set_always_on_top(hwnd, true);
+            } else {
+                win_shell::set_always_on_top(hwnd, false);
+                win_shell::resize_window(hwnd, 1240, 820);
+            }
+        }
+        cx.notify();
     }
 
     fn toggle_theme(&mut self, cx: &mut Context<Self>) {
@@ -125,9 +184,15 @@ impl CanonStudioView {
 
     fn save_profile_async(&self) {
         let b = Arc::clone(&self.bridge);
-        let (pr, ts, md, nup) = (self.preset, self.toner_save, self.manual_duplex, self.n_up);
+        let (pr, ts, md, nup, thr) = (
+            self.preset,
+            self.toner_save,
+            self.manual_duplex,
+            self.n_up,
+            self.threshold,
+        );
         std::thread::spawn(move || {
-            let _ = b.save_profile(pr, ts, md, nup);
+            let _ = b.save_profile(pr, ts, md, nup, thr);
         });
     }
 
@@ -140,14 +205,49 @@ impl CanonStudioView {
         });
     }
 
+    fn trigger_capt_preview(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.selected_file.clone() else {
+            return;
+        };
+        let b = Arc::clone(&self.bridge);
+        let page = self.preview_page.max(1);
+        let thresh = self.threshold;
+        let boost = self.grid_boost;
+        let preset = self.preset;
+        self.preview_loading = true;
+        cx.spawn(async move |this, cx| {
+            let res = cx
+                .background_executor()
+                .spawn(async move { b.fetch_capt_preview(&path, page, thresh, boost, preset) })
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.preview_loading = false;
+                match res {
+                    Ok((png_bytes, toner)) => {
+                        view.preview_image = Some(Arc::new(Image::from_bytes(ImageFormat::Png, png_bytes)));
+                        view.preview_toner_est = Some(toner);
+                    }
+                    Err(e) => {
+                        view.bridge.set_notice(e);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn pick_file_and_open_print(&mut self, cx: &mut Context<Self>) {
         let picked = rfd::FileDialog::new()
             .add_filter("Документы и фото", &["pdf", "png", "jpg", "jpeg", "bmp", "docx"])
             .pick_file();
         if let Some(path) = picked {
             self.selected_file = Some(path);
+            self.preview_page = 1;
+            self.selected_pages = vec![1];
             self.page = Page::QuickPrint;
-            cx.notify();
+            self.trigger_capt_preview(cx);
         }
     }
 
@@ -160,11 +260,21 @@ impl CanonStudioView {
         let copies = self.copies;
         let n_up = self.n_up;
         let preset = self.preset;
+        let thresh = if self.grid_boost {
+            self.threshold.max(195)
+        } else {
+            self.threshold
+        };
         let md = self.manual_duplex;
         let ts = self.toner_save;
+        let ranges = if self.selected_pages.is_empty() {
+            String::new()
+        } else {
+            format_selected_pages(&self.selected_pages)
+        };
         self.page = Page::Queue;
         std::thread::spawn(move || {
-            if let Err(e) = b.print_file(&path, copies, "", n_up, preset, md, ts) {
+            if let Err(e) = b.print_file(&path, copies, &ranges, n_up, preset, thresh, md, ts) {
                 b.set_notice(format!("Ошибка печати: {e}"));
                 tray::show_balloon_toast("Ошибка печати", &e);
             } else {
@@ -177,6 +287,7 @@ impl CanonStudioView {
     fn run_palette_action(&mut self, action: PaletteAction, cx: &mut Context<Self>) {
         self.palette_open = false;
         self.palette_query.clear();
+        self.palette_selected = 0;
         match action {
             PaletteAction::Navigate(p) => self.page = p,
             PaletteAction::ToggleTheme => self.toggle_theme(cx),
@@ -196,7 +307,8 @@ impl CanonStudioView {
                 });
             }
             PaletteAction::OpenQrInBrowser => {
-                win_shell::open_url_in_default_browser(self.bridge.base_url());
+                self.page = Page::Network;
+                self.ensure_qr_image();
             }
             PaletteAction::WakeServer => {
                 let b = Arc::clone(&self.bridge);
@@ -206,6 +318,63 @@ impl CanonStudioView {
             }
         }
         cx.notify();
+    }
+
+    fn handle_palette_key_down(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        if !self.palette_open {
+            return;
+        }
+        let key = ev.keystroke.key.as_str();
+        let cmds = filter_commands(&self.palette_query);
+        match key {
+            "escape" => {
+                self.palette_open = false;
+                self.palette_query.clear();
+                self.palette_selected = 0;
+                cx.notify();
+            }
+            "down" => {
+                if !cmds.is_empty() {
+                    self.palette_selected = (self.palette_selected + 1) % cmds.len();
+                    cx.notify();
+                }
+            }
+            "up" => {
+                if !cmds.is_empty() {
+                    self.palette_selected = (self.palette_selected + cmds.len() - 1) % cmds.len();
+                    cx.notify();
+                }
+            }
+            "enter" => {
+                if let Some(cmd) = cmds.get(self.palette_selected) {
+                    let action = cmd.action;
+                    self.run_palette_action(action, cx);
+                }
+            }
+            "backspace" => {
+                self.palette_query.pop();
+                self.palette_selected = 0;
+                cx.notify();
+            }
+            "space" => {
+                self.palette_query.push(' ');
+                self.palette_selected = 0;
+                cx.notify();
+            }
+            _ => {
+                if !ev.keystroke.modifiers.control && !ev.keystroke.modifiers.alt {
+                    if let Some(ref ch) = ev.keystroke.key_char {
+                        self.palette_query.push_str(ch);
+                        self.palette_selected = 0;
+                        cx.notify();
+                    } else if key.chars().count() == 1 {
+                        self.palette_query.push_str(key);
+                        self.palette_selected = 0;
+                        cx.notify();
+                    }
+                }
+            }
+        }
     }
 
     fn pill(&self, label: impl Into<SharedString>, fg: Hsla, bg: Hsla) -> impl IntoElement {
@@ -232,7 +401,7 @@ impl CanonStudioView {
         div()
             .id(id)
             .px_3()
-            .h(px(30.0))
+            .h(px(28.0))
             .rounded(px(6.0))
             .flex()
             .items_center()
@@ -303,14 +472,108 @@ impl CanonStudioView {
             )
     }
 
+    fn render_compact_widget(&self, t: UiTheme, cx: &mut Context<Self>) -> impl IntoElement {
+        let st = &self.snapshot.status;
+        let ready = self.snapshot.online && st.health == "Ready";
+        let active_job = self.snapshot.jobs.iter().find(|j| j.status == "Printing");
+        let pct = active_job.map(|j| j.progress_percent.clamp(0, 100) as f32 / 100.0).unwrap_or(0.0);
+        let status_line = if let Some(j) = active_job {
+            format!("Печать: {} ({}%)", j.name, j.progress_percent)
+        } else {
+            format!("{} · {}", self.snapshot.active_route.label_ru(), st.message)
+        };
+
+        div()
+            .id("compact-root")
+            .track_focus(&self.focus_handle)
+            .size_full()
+            .p_3()
+            .bg(t.bg_window)
+            .text_color(t.text)
+            .flex()
+            .flex_col()
+            .justify_between()
+            .gap_2()
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                if let Some(first) = paths.paths().first() {
+                    this.selected_file = Some(first.clone());
+                    this.toggle_compact_widget(cx);
+                    this.page = Page::QuickPrint;
+                    this.trigger_capt_preview(cx);
+                }
+            }))
+            .child(
+                div()
+                    .id("cw-drag")
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .window_control_area(WindowControlArea::Drag)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(if ready { t.ok } else { t.warn }))
+                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Canon LBP2900")),
+                    )
+                    .child(self.pill(format!("{}% тонера", st.toner_remaining_percent), t.ok, t.ok_bg)),
+            )
+            .child(div().text_xs().text_color(t.text_secondary).child(status_line))
+            .child(
+                div()
+                    .w_full()
+                    .h(px(6.0))
+                    .rounded_full()
+                    .bg(t.bg_input)
+                    .child(div().h_full().rounded_full().bg(t.ok).w(relative(pct))),
+            )
+            .child(
+                div()
+                    .id("cw-drop")
+                    .py_3()
+                    .px_2()
+                    .rounded(px(8.0))
+                    .bg(t.bg_subtle)
+                    .border_1()
+                    .border_dashed()
+                    .border_color(t.border_strong)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| this.pick_file_and_open_print(cx)))
+                    .child("Перетащите PDF или нажмите для выбора"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(self.btn(t, "cw-test", "Тест A4", false, |this, cx| {
+                        let b = Arc::clone(&this.bridge);
+                        std::thread::spawn(move || { let _ = b.print_test_page(); });
+                        cx.notify();
+                    }, cx))
+                    .child(self.btn(t, "cw-expand", "Развернуть", true, |this, cx| {
+                        this.toggle_compact_widget(cx);
+                    }, cx)),
+            )
+    }
+
     fn render_titlebar(&self, t: UiTheme, cx: &mut Context<Self>) -> impl IntoElement {
         let ready = self.snapshot.online && self.snapshot.status.health == "Ready";
+        let route_txt = self.snapshot.active_route.label_ru();
         let status_label = if !self.snapshot.online {
             "Подключение к :16310...".to_string()
-        } else if let Some(ref ip) = self.snapshot.status.remote_ip {
-            format!("{} · LAN {ip}", self.snapshot.status.message)
+        } else if let Some(ms) = self.snapshot.last_lan_ms {
+            format!("{} · {route_txt} ({ms} мс)", self.snapshot.status.message)
+        } else if let Some(ms) = self.snapshot.last_tuna_ms {
+            format!("{} · {route_txt} ({ms} мс)", self.snapshot.status.message)
         } else {
-            self.snapshot.status.message.clone()
+            format!("{} · {route_txt}", self.snapshot.status.message)
         };
 
         div()
@@ -371,6 +634,23 @@ impl CanonStudioView {
                     .pr_1()
                     .child(
                         div()
+                            .id("tb-widget")
+                            .h(px(25.0))
+                            .px_2()
+                            .rounded(px(6.0))
+                            .bg(t.bg_subtle)
+                            .border_1()
+                            .border_color(t.border)
+                            .flex()
+                            .items_center()
+                            .text_xs()
+                            .text_color(t.text_secondary)
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_compact_widget(cx)))
+                            .child("Виджет"),
+                    )
+                    .child(
+                        div()
                             .id("tb-cmd")
                             .h(px(25.0))
                             .px_2()
@@ -380,15 +660,16 @@ impl CanonStudioView {
                             .border_color(t.border)
                             .flex()
                             .items_center()
-                            .gap_2()
                             .text_xs()
                             .text_color(t.text_secondary)
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.palette_open = !this.palette_open;
+                                this.palette_query.clear();
+                                this.palette_selected = 0;
                                 cx.notify();
                             }))
-                            .child("Команды  Ctrl+K"),
+                            .child("Ctrl+K"),
                     )
                     .child(
                         div()
@@ -410,8 +691,8 @@ impl CanonStudioView {
                     .child(
                         div()
                             .id("win-min")
-                            .w(px(36.0))
-                            .h(px(36.0))
+                            .w(px(34.0))
+                            .h(px(34.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -423,8 +704,8 @@ impl CanonStudioView {
                     .child(
                         div()
                             .id("win-max")
-                            .w(px(36.0))
-                            .h(px(36.0))
+                            .w(px(34.0))
+                            .h(px(34.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -436,8 +717,8 @@ impl CanonStudioView {
                     .child(
                         div()
                             .id("win-close")
-                            .w(px(36.0))
-                            .h(px(36.0))
+                            .w(px(34.0))
+                            .h(px(34.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -480,15 +761,7 @@ impl CanonStudioView {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(
-                        div()
-                            .px_2()
-                            .pt_2()
-                            .pb_1()
-                            .text_xs()
-                            .text_color(t.text_muted)
-                            .child("УПРАВЛЕНИЕ"),
-                    )
+                    .child(div().px_2().pt_2().pb_1().text_xs().text_color(t.text_muted).child("УПРАВЛЕНИЕ"))
                     .children(Page::ALL.into_iter().map(|p| {
                         let selected = self.page == p;
                         div()
@@ -502,14 +775,14 @@ impl CanonStudioView {
                             .justify_between()
                             .cursor_pointer()
                             .when(selected, |el| {
-                                el.bg(t.bg_card)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .text_color(t.text)
+                                el.bg(t.bg_card).border_1().border_color(t.border).text_color(t.text)
                             })
                             .when(!selected, |el| el.text_color(t.text_secondary))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.page = p;
+                                if p == Page::Network {
+                                    this.ensure_qr_image();
+                                }
                                 cx.notify();
                             }))
                             .child(
@@ -554,16 +827,48 @@ impl CanonStudioView {
                                     .child(div().w(px(7.0)).h(px(7.0)).rounded_full().bg(t.ok))
                                     .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("GPUI · D3D11")),
                             )
-                            .child(div().text_xs().text_color(t.text_muted).child("v3.0.0")),
+                            .child(div().text_xs().text_color(t.text_muted).child(format!("v{APP_VERSION}"))),
                     )
                     .child(div().text_xs().text_color(t.text_secondary).child(host_label))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_muted)
-                            .child(if self.snapshot.online { "HTTP/IPP :16310 активен" } else { "Ожидание моста..." }),
-                    ),
+                    .child(div().text_xs().text_color(t.text_muted).child("Вызов: Ctrl+Alt+P")),
             )
+    }
+
+    fn render_update_banner(&self, t: UiTheme, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(ref chk) = self.snapshot.update_check else {
+            return div().into_any_element();
+        };
+        if !chk.update_available {
+            return div().into_any_element();
+        }
+        let tag = chk.tag_name.clone();
+        div()
+            .px_4()
+            .py_3()
+            .rounded(px(9.0))
+            .bg(t.accent_bg)
+            .border_1()
+            .border_color(t.accent)
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(format!("Доступно обновление {tag} на GitHub")))
+                    .child(div().text_xs().text_color(t.text_secondary).child("Проверка SHA-256, бэкап .bak и автоматический перезапуск")),
+            )
+            .child(self.btn(t, "banner-upd", "Обновить и перезапустить", true, |this, cx| {
+                let b = Arc::clone(&this.bridge);
+                std::thread::spawn(move || {
+                    if let Err(e) = b.apply_update() {
+                        b.set_notice(format!("Ошибка обновления: {e}"));
+                    }
+                });
+                cx.notify();
+            }, cx))
+            .into_any_element()
     }
 
     fn render_overview(&self, t: UiTheme, cx: &mut Context<Self>) -> impl IntoElement {
@@ -576,12 +881,16 @@ impl CanonStudioView {
             .count();
         let total_30d: u32 = self.snapshot.history.daily30d.iter().map(|d| d.pages).sum();
         let health_ok = self.snapshot.online && st.health == "Ready";
+        let route_val = match (self.snapshot.last_lan_ms, self.snapshot.last_tuna_ms) {
+            (Some(ms), _) => format!("LAN {ms} мс"),
+            (None, Some(ms)) => format!("Tuna {ms} мс"),
+            _ => if st.server_online || health_ok { "Онлайн".into() } else { "Офлайн".into() },
+        };
 
         div()
             .flex()
             .flex_col()
             .gap_3()
-            // Hero card
             .child(
                 div()
                     .p_4()
@@ -608,15 +917,16 @@ impl CanonStudioView {
                                         if health_ok { t.ok } else { t.warn },
                                         if health_ok { t.ok_bg } else { t.warn_bg },
                                     ))
-                                    .child(self.pill(st.role.clone(), t.accent_soft, t.accent_bg)),
+                                    .child(self.pill(self.snapshot.active_route.label_ru(), t.accent_soft, t.accent_bg)),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(t.text_secondary)
                                     .child(format!(
-                                        "Хост: {} · USB VID_04A9 / PID_2676 · Профиль A4 600 DPI",
-                                        st.remote_host_name.as_deref().unwrap_or(&st.host_name)
+                                        "Хост: {} · USB VID_04A9 / PID_2676 · Порог CAPT: {}",
+                                        st.remote_host_name.as_deref().unwrap_or(&st.host_name),
+                                        self.threshold
                                     )),
                             ),
                     )
@@ -625,35 +935,20 @@ impl CanonStudioView {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(self.btn(
-                                t,
-                                "ov-test",
-                                "Пробная страница",
-                                false,
-                                |this, cx| {
-                                    let b = Arc::clone(&this.bridge);
-                                    std::thread::spawn(move || {
-                                        let _ = b.print_test_page();
-                                        tray::show_balloon_toast("Canon LBP2900", "Пробная страница отправлена");
-                                    });
-                                    cx.notify();
-                                },
-                                cx,
-                            ))
-                            .child(self.btn(
-                                t,
-                                "ov-print",
-                                "Быстрая печать",
-                                true,
-                                |this, cx| {
-                                    this.page = Page::QuickPrint;
-                                    cx.notify();
-                                },
-                                cx,
-                            )),
+                            .child(self.btn(t, "ov-test", "Пробная страница", false, |this, cx| {
+                                let b = Arc::clone(&this.bridge);
+                                std::thread::spawn(move || {
+                                    let _ = b.print_test_page();
+                                    tray::show_balloon_toast("Canon LBP2900", "Пробная страница отправлена");
+                                });
+                                cx.notify();
+                            }, cx))
+                            .child(self.btn(t, "ov-print", "DirectLook печать", true, |this, cx| {
+                                this.page = Page::QuickPrint;
+                                cx.notify();
+                            }, cx)),
                     ),
             )
-            // 4 KPI Cards
             .child(
                 div()
                     .grid()
@@ -678,9 +973,9 @@ impl CanonStudioView {
                     .child(self.kpi_card(
                         t,
                         "Канал связи",
-                        if st.server_online || health_ok { "Онлайн".to_string() } else { "Офлайн".to_string() },
-                        st.remote_url.clone().filter(|u| !u.is_empty()).unwrap_or_else(|| "Локальный USB".into()),
-                        if st.server_online || health_ok { t.accent_soft } else { t.warn },
+                        route_val,
+                        self.snapshot.active_route.label_ru().to_string(),
+                        if self.snapshot.active_route == RouteState::TunaFailover { t.warn } else { t.accent_soft },
                         if st.server_online || health_ok { 1.0 } else { 0.2 },
                     ))
                     .child(self.kpi_card(
@@ -692,7 +987,6 @@ impl CanonStudioView {
                         if active_jobs > 0 { 0.7 } else { 0.08 },
                     )),
             )
-            // Drag & Drop + Win11 Integration switches
             .child(
                 div()
                     .grid()
@@ -714,8 +1008,8 @@ impl CanonStudioView {
                                     .flex()
                                     .flex_col()
                                     .gap(px(2.0))
-                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Мгновенная печать (Drag & Drop)"))
-                                    .child(div().text_xs().text_color(t.text_secondary).child("Перетащите PDF, DOCX, PNG или JPG прямо в это окно")),
+                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("DirectLook: мгновенная печать"))
+                                    .child(div().text_xs().text_color(t.text_secondary).child("Перетащите PDF, DOCX, PNG или JPG — покажем 1-битное превью")),
                             )
                             .child(
                                 div()
@@ -735,7 +1029,7 @@ impl CanonStudioView {
                                     .cursor_pointer()
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_file_and_open_print(cx)))
                                     .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.accent_soft).child("Выбрать файл для печати (rfd)"))
-                                    .child(div().text_xs().text_color(t.text_muted).child("Автоматическая подгонка под A4 CAPT")),
+                                    .child(div().text_xs().text_color(t.text_muted).child("Проверка миллиметровки и тонких линий до печати")),
                             ),
                     )
                     .child(
@@ -749,58 +1043,26 @@ impl CanonStudioView {
                             .flex_col()
                             .gap_2()
                             .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Интеграция Windows 11 и режимы"))
-                            .child(self.switch_row(
-                                t,
-                                "sw-toner",
-                                "Экономия тонера",
-                                "Снижает плотность заливки на ~25%",
-                                self.toner_save,
-                                |this, cx| {
-                                    this.toner_save = !this.toner_save;
-                                    this.save_profile_async();
-                                    cx.notify();
-                                },
-                                cx,
-                            ))
-                            .child(self.switch_row(
-                                t,
-                                "sw-duplex",
-                                "Мастер ручного дуплекса",
-                                "Пауза и подсказка переворота бумаги",
-                                self.manual_duplex,
-                                |this, cx| {
-                                    this.manual_duplex = !this.manual_duplex;
-                                    this.save_profile_async();
-                                    cx.notify();
-                                },
-                                cx,
-                            ))
-                            .child(self.switch_row(
-                                t,
-                                "sw-toast",
-                                "Уведомления Windows 11",
-                                "Нет бумаги, открыта крышка, дуплекс",
-                                self.toast_enabled,
-                                |this, cx| {
-                                    this.toast_enabled = !this.toast_enabled;
-                                    this.save_ui_prefs_async();
-                                    cx.notify();
-                                },
-                                cx,
-                            ))
-                            .child(self.switch_row(
-                                t,
-                                "sw-taskbar",
-                                "Прогресс в панели задач",
-                                "ITaskbarList3 на иконке приложения",
-                                self.taskbar_progress,
-                                |this, cx| {
-                                    this.taskbar_progress = !this.taskbar_progress;
-                                    this.save_ui_prefs_async();
-                                    cx.notify();
-                                },
-                                cx,
-                            )),
+                            .child(self.switch_row(t, "sw-toner", "Экономия тонера", "Снижает плотность заливки на ~25%", self.toner_save, |this, cx| {
+                                this.toner_save = !this.toner_save;
+                                this.save_profile_async();
+                                cx.notify();
+                            }, cx))
+                            .child(self.switch_row(t, "sw-duplex", "Мастер ручного дуплекса", "3-шаговая пауза и переворот пачки", self.manual_duplex, |this, cx| {
+                                this.manual_duplex = !this.manual_duplex;
+                                this.save_profile_async();
+                                cx.notify();
+                            }, cx))
+                            .child(self.switch_row(t, "sw-toast", "Уведомления Windows 11", "Нет бумаги, крышка, Auto-Failover", self.toast_enabled, |this, cx| {
+                                this.toast_enabled = !this.toast_enabled;
+                                this.save_ui_prefs_async();
+                                cx.notify();
+                            }, cx))
+                            .child(self.switch_row(t, "sw-taskbar", "Прогресс в панели задач", "ITaskbarList3 на иконке приложения", self.taskbar_progress, |this, cx| {
+                                this.taskbar_progress = !this.taskbar_progress;
+                                this.save_ui_prefs_async();
+                                cx.notify();
+                            }, cx)),
                     ),
             )
     }
@@ -817,14 +1079,7 @@ impl CanonStudioView {
             .gap_2()
             .child(div().text_xs().text_color(t.text_secondary).child(title))
             .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(value))
-            .child(
-                div()
-                    .w_full()
-                    .h(px(5.0))
-                    .rounded_full()
-                    .bg(t.bg_input)
-                    .child(div().h_full().rounded_full().bg(accent).w(relative(fill_ratio.clamp(0.02, 1.0)))),
-            )
+            .child(div().w_full().h(px(5.0)).rounded_full().bg(t.bg_input).child(div().h_full().rounded_full().bg(accent).w(relative(fill_ratio.clamp(0.02, 1.0)))))
             .child(div().text_xs().text_color(t.text_muted).child(footer))
     }
 
@@ -836,41 +1091,73 @@ impl CanonStudioView {
             .flex()
             .flex_col()
             .gap_3()
-            .when(waiting_duplex, |el| {
-                el.child(
-                    div()
-                        .p_4()
-                        .rounded(px(10.0))
-                        .bg(t.accent_bg)
-                        .border_1()
-                        .border_color(t.accent)
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.0))
-                                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Ожидание ручного переворота бумаги"))
-                                .child(div().text_xs().text_color(t.text_secondary).child("Переверните стопку по длинному краю и вставьте в лоток подачи")),
-                        )
-                        .child(self.btn(
-                            t,
-                            "dup-cont",
-                            "Продолжить печать оборота",
-                            true,
-                            |this, cx| {
-                                let b = Arc::clone(&this.bridge);
-                                std::thread::spawn(move || {
-                                    let _ = b.continue_duplex();
-                                });
-                                cx.notify();
-                            },
-                            cx,
-                        )),
-                )
-            })
+            // 3-step manual duplex guide card
+            .child(
+                div()
+                    .p_4()
+                    .rounded(px(10.0))
+                    .bg(if waiting_duplex { t.accent_bg } else { t.bg_card })
+                    .border_1()
+                    .border_color(if waiting_duplex { t.accent } else { t.border })
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Пошаговый мастер ручного дуплекса"))
+                            .child(self.pill(format!("Шаг {} из 3", self.duplex_step), t.accent_soft, t.accent_bg)),
+                    )
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(3)
+                            .gap_2()
+                            .children([
+                                (1u8, "1. Лицевые стороны", "Печатаются нечётные страницы стопки"),
+                                (2u8, "2. Переворот по длинному краю", "Поверните пачку лицом вниз и верхом вперёд"),
+                                (3u8, "3. Оборотные стороны", "Вставьте в лоток и нажмите «Продолжить»"),
+                            ].into_iter().map(|(s, title, desc)| {
+                                let act = self.duplex_step == s;
+                                div()
+                                    .id(("dup-s", s as usize))
+                                    .p_3()
+                                    .rounded(px(8.0))
+                                    .cursor_pointer()
+                                    .when(act, |el| el.bg(t.accent_bg).border_1().border_color(t.accent))
+                                    .when(!act, |el| el.bg(t.bg_subtle).border_1().border_color(t.border))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.duplex_step = s;
+                                        cx.notify();
+                                    }))
+                                    .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(title))
+                                    .child(div().text_xs().text_color(t.text_muted).child(desc))
+                            })),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .justify_end()
+                            .gap_2()
+                            .when(waiting_duplex, |el| {
+                                el.child(self.btn(t, "dup-cont", "Продолжить печать оборота", true, |this, cx| {
+                                    this.duplex_step = 3;
+                                    let b = Arc::clone(&this.bridge);
+                                    std::thread::spawn(move || { let _ = b.continue_duplex(); });
+                                    cx.notify();
+                                }, cx))
+                            })
+                            .when(!waiting_duplex, |el| {
+                                el.child(self.btn(t, "dup-next", "Следующий шаг", false, |this, cx| {
+                                    this.duplex_step = if this.duplex_step >= 3 { 1 } else { this.duplex_step + 1 };
+                                    cx.notify();
+                                }, cx))
+                            }),
+                    ),
+            )
+            // Jobs list
             .child(
                 div()
                     .p_4()
@@ -882,16 +1169,7 @@ impl CanonStudioView {
                     .flex_col()
                     .gap_2()
                     .when(jobs.is_empty(), |el| {
-                        el.child(
-                            div()
-                                .py_8()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .text_sm()
-                                .text_color(t.text_muted)
-                                .child("Очередь печати пуста. Выберите файл во вкладке «Быстрая печать» или нажмите «Пробная страница»."),
-                        )
+                        el.child(div().py_6().flex().items_center().justify_center().text_sm().text_color(t.text_muted).child("Очередь печати пуста."))
                     })
                     .children(jobs.into_iter().map(|j| {
                         let id = j.id;
@@ -927,29 +1205,13 @@ impl CanonStudioView {
                                             .child(self.pill(j.status, fg, bg)),
                                     )
                                     .child(div().text_xs().text_color(t.text_muted).child(format!("{} · {}/{} стр.", j.message, j.current_page, j.total_pages)))
-                                    .child(
-                                        div()
-                                            .w(px(220.0))
-                                            .h(px(5.0))
-                                            .rounded_full()
-                                            .bg(t.bg_input)
-                                            .child(div().h_full().rounded_full().bg(fg).w(relative(ratio))),
-                                    ),
+                                    .child(div().w(px(220.0)).h(px(5.0)).rounded_full().bg(t.bg_input).child(div().h_full().rounded_full().bg(fg).w(relative(ratio)))),
                             )
-                            .child(self.btn(
-                                t,
-                                ("cancel-job", id as usize),
-                                "Отменить",
-                                false,
-                                move |this, cx| {
-                                    let b = Arc::clone(&this.bridge);
-                                    std::thread::spawn(move || {
-                                        let _ = b.cancel_job(id);
-                                    });
-                                    cx.notify();
-                                },
-                                cx,
-                            ))
+                            .child(self.btn(t, ("cancel-job", id as usize), "Отменить", false, move |this, cx| {
+                                let b = Arc::clone(&this.bridge);
+                                std::thread::spawn(move || { let _ = b.cancel_job(id); });
+                                cx.notify();
+                            }, cx))
                     })),
             )
     }
@@ -960,13 +1222,19 @@ impl CanonStudioView {
             .as_ref()
             .and_then(|p| p.file_name())
             .and_then(|n| n.to_str())
-            .map(|s| format!("Выбран файл: {s}"))
-            .unwrap_or_else(|| "Файл не выбран (нажмите кнопку ниже или перетащите файл в окно)".into());
+            .map(|s| format!("Файл: {s}"))
+            .unwrap_or_else(|| "Выберите PDF / PNG / DOCX для DirectLook превью".into());
+        let pages_txt = if self.selected_pages.is_empty() {
+            "все".into()
+        } else {
+            format_selected_pages(&self.selected_pages)
+        };
 
         div()
             .grid()
             .grid_cols(2)
             .gap_3()
+            // Left: DirectLook 1-bit CAPT live preview
             .child(
                 div()
                     .p_4()
@@ -977,11 +1245,81 @@ impl CanonStudioView {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Выбор документа и параметры"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("DirectLook: 1-битное превью CAPT"))
+                            .when_some(self.preview_toner_est, |el, te| {
+                                el.child(self.pill(format!("Тонер: ~{te:.2}%"), t.ok, t.ok_bg))
+                            }),
+                    )
+                    .child(
+                        div()
+                            .h(px(330.0))
+                            .w_full()
+                            .rounded(px(8.0))
+                            .bg(t.bg_subtle)
+                            .border_1()
+                            .border_color(t.border)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .p_2()
+                            .when_some(self.preview_image.clone(), |el, im| {
+                                el.child(img(im).h(px(310.0)).rounded(px(3.0)))
+                            })
+                            .when(self.preview_image.is_none(), |el| {
+                                el.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(t.text_muted)
+                                        .child(if self.preview_loading {
+                                            "Рендеринг 1-битного превью..."
+                                        } else {
+                                            "Выберите файл справа — здесь появится точный 1-битный отпечаток"
+                                        }),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .child(div().text_xs().text_color(t.text_secondary).child("Стр.:"))
+                            .children((1u32..=6).map(|n| {
+                                let chosen = self.selected_pages.contains(&n);
+                                self.btn(t, ("pg", n as usize), format!("{n}"), chosen, move |this, cx| {
+                                    this.preview_page = n;
+                                    if let Some(pos) = this.selected_pages.iter().position(|&x| x == n) {
+                                        if this.selected_pages.len() > 1 {
+                                            this.selected_pages.remove(pos);
+                                        }
+                                    } else {
+                                        this.selected_pages.push(n);
+                                    }
+                                    this.trigger_capt_preview(cx);
+                                }, cx)
+                            })),
+                    ),
+            )
+            // Right: Controls
+            .child(
+                div()
+                    .p_4()
+                    .rounded(px(10.0))
+                    .bg(t.bg_card)
+                    .border_1()
+                    .border_color(t.border)
+                    .flex()
+                    .flex_col()
+                    .gap_3()
                     .child(
                         div()
                             .id("qp-pick")
-                            .p_5()
+                            .p_3()
                             .rounded(px(8.0))
                             .bg(t.bg_subtle)
                             .border_1()
@@ -995,68 +1333,91 @@ impl CanonStudioView {
                         div()
                             .flex()
                             .items_center()
+                            .justify_between()
+                            .child(div().text_xs().text_color(t.text_secondary).child(format!("Порог чёрного: {}", self.threshold)))
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .child(self.btn(t, "thr-m", "−15", false, |this, cx| {
+                                        this.threshold = (this.threshold - 15).max(60);
+                                        this.trigger_capt_preview(cx);
+                                    }, cx))
+                                    .child(self.btn(t, "thr-p", "+15", false, |this, cx| {
+                                        this.threshold = (this.threshold + 15).min(225);
+                                        this.trigger_capt_preview(cx);
+                                    }, cx)),
+                            ),
+                    )
+                    .child(self.switch_row(t, "qp-grid", "Усиление тонких линий (Миллиметровка)", "Автопорог ≥ 195 для бледных сеток", self.grid_boost, |this, cx| {
+                        this.grid_boost = !this.grid_boost;
+                        if this.grid_boost {
+                            this.threshold = this.threshold.max(195);
+                        }
+                        this.trigger_capt_preview(cx);
+                    }, cx))
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(2)
                             .gap_2()
-                            .child(div().text_xs().text_color(t.text_secondary).child("Страниц на листе (N-Up):"))
-                            .children([1, 2, 4].into_iter().map(|n| {
-                                self.btn(
-                                    t,
-                                    ("nup", n as usize),
-                                    format!("{n}-Up"),
-                                    self.n_up == n,
-                                    move |this, cx| {
-                                        this.n_up = n;
+                            .children([
+                                (0, "Документ", "Порог 135"),
+                                (3, "Чертёж / Сетка", "Порог 195"),
+                                (1, "Фото / Графика", "Полутона"),
+                                (2, "Эконом", "Порог 105"),
+                            ].into_iter().map(|(code, title, desc)| {
+                                let active = self.preset == code;
+                                div()
+                                    .id(("preset", code as usize))
+                                    .p_2()
+                                    .rounded(px(7.0))
+                                    .cursor_pointer()
+                                    .when(active, |el| el.bg(t.accent_bg).border_1().border_color(t.accent))
+                                    .when(!active, |el| el.bg(t.bg_subtle).border_1().border_color(t.border))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.preset = code;
+                                        match code {
+                                            3 => { this.threshold = 195; this.grid_boost = true; }
+                                            2 => { this.threshold = 105; this.grid_boost = false; }
+                                            _ => { this.threshold = 135; this.grid_boost = false; }
+                                        }
                                         this.save_profile_async();
-                                        cx.notify();
-                                    },
-                                    cx,
-                                )
+                                        this.trigger_capt_preview(cx);
+                                    }))
+                                    .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(title))
+                                    .child(div().text_xs().text_color(t.text_muted).child(desc))
                             })),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap_2()
-                            .child(div().text_xs().text_color(t.text_secondary).child("Копий:"))
-                            .child(self.btn(t, "cp-minus", "−", false, |this, cx| { this.copies = this.copies.saturating_sub(1).max(1); cx.notify(); }, cx))
-                            .child(div().px_2().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(format!("{}", self.copies)))
-                            .child(self.btn(t, "cp-plus", "+", false, |this, cx| { this.copies = (this.copies + 1).min(99); cx.notify(); }, cx)),
+                            .justify_between()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .children([1, 2, 4].into_iter().map(|n| {
+                                        self.btn(t, ("nup", n as usize), format!("{n}-Up"), self.n_up == n, move |this, cx| {
+                                            this.n_up = n;
+                                            this.save_profile_async();
+                                            cx.notify();
+                                        }, cx)
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(self.btn(t, "cp-m", "−", false, |this, cx| { this.copies = this.copies.saturating_sub(1).max(1); cx.notify(); }, cx))
+                                    .child(div().px_2().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(format!("×{}", self.copies)))
+                                    .child(self.btn(t, "cp-p", "+", false, |this, cx| { this.copies = (this.copies + 1).min(99); cx.notify(); }, cx)),
+                            ),
                     )
-                    .child(self.btn(t, "qp-send", "Отправить в печать", true, |this, cx| this.submit_selected_file(cx), cx)),
-            )
-            .child(
-                div()
-                    .p_4()
-                    .rounded(px(10.0))
-                    .bg(t.bg_card)
-                    .border_1()
-                    .border_color(t.border)
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Профиль качества (CAPT)"))
-                    .children([
-                        (0, "Документ", "Чёткий текст, порог 135"),
-                        (1, "Чертёж / Миллиметровка", "Усиление тонких линий"),
-                        (2, "Фото / Графика", "Дизеринг полутонов"),
-                        (3, "Эконом", "Минимум тонера для черновиков"),
-                    ].into_iter().map(|(code, title, desc)| {
-                        let active = self.preset == code;
-                        div()
-                            .id(("preset", code as usize))
-                            .p_3()
-                            .rounded(px(8.0))
-                            .cursor_pointer()
-                            .when(active, |el| el.bg(t.accent_bg).border_1().border_color(t.accent))
-                            .when(!active, |el| el.bg(t.bg_subtle).border_1().border_color(t.border))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.preset = code;
-                                this.save_profile_async();
-                                cx.notify();
-                            }))
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(title))
-                            .child(div().text_xs().text_color(t.text_muted).child(desc))
-                    })),
+                    .child(self.btn(t, "qp-send", format!("Печатать (стр.: {pages_txt})"), true, |this, cx| this.submit_selected_file(cx), cx)),
             )
     }
 
@@ -1103,14 +1464,9 @@ impl CanonStudioView {
                             .flex()
                             .items_end()
                             .gap(px(4.0))
-                            .pt_2()
                             .children(bars.into_iter().enumerate().map(|(i, h)| {
                                 let v = counts.get(i).copied().unwrap_or(0);
-                                div()
-                                    .flex_1()
-                                    .h(px(h))
-                                    .rounded_t(px(3.0))
-                                    .bg(if v == 0 { t.border } else { t.accent })
+                                div().flex_1().h(px(h)).rounded_t(px(3.0)).bg(if v == 0 { t.border } else { t.accent })
                             })),
                     ),
             )
@@ -1140,7 +1496,7 @@ impl CanonStudioView {
                             ),
                     )
                     .when(indices.is_empty(), |el| {
-                        el.child(div().py_4().text_xs().text_color(t.text_muted).child("Записей за выбранный фильтр пока нет."))
+                        el.child(div().py_4().text_xs().text_color(t.text_muted).child("Записей по выбранному фильтру пока нет."))
                     })
                     .children(indices.into_iter().take(25).map(|idx| {
                         let r = &self.snapshot.history.records[idx];
@@ -1170,50 +1526,108 @@ impl CanonStudioView {
     fn render_network(&self, t: UiTheme, cx: &mut Context<Self>) -> impl IntoElement {
         let st = &self.snapshot.status;
         let qr = &self.snapshot.qr_info;
+        let samples = &self.snapshot.rtt_history;
+        let route_ok = self.snapshot.active_route == RouteState::Lan || self.snapshot.active_route == RouteState::LocalUsb;
+
         div()
-            .grid()
-            .grid_cols(2)
+            .flex()
+            .flex_col()
             .gap_3()
             .child(
                 div()
-                    .p_4()
-                    .rounded(px(10.0))
-                    .bg(t.bg_card)
-                    .border_1()
-                    .border_color(t.border)
-                    .flex()
-                    .flex_col()
+                    .grid()
+                    .grid_cols(2)
                     .gap_3()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Подключение телефона и Tuna HTTPS"))
+                    // Native QR Card
                     .child(
                         div()
-                            .p_3()
-                            .rounded(px(8.0))
-                            .bg(t.bg_subtle)
+                            .p_4()
+                            .rounded(px(10.0))
+                            .bg(t.bg_card)
+                            .border_1()
+                            .border_color(t.border)
+                            .flex()
+                            .gap_4()
+                            .items_center()
+                            .child(
+                                div()
+                                    .w(px(164.0))
+                                    .h(px(164.0))
+                                    .rounded(px(10.0))
+                                    .bg(rgb(0xffffff))
+                                    .p_2()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .when_some(self.qr_image.clone(), |el, im| {
+                                        el.child(img(im).size(px(148.0)))
+                                    })
+                                    .when(self.qr_image.is_none(), |el| {
+                                        el.child(div().text_xs().text_color(rgb(0x64748b)).child("Загрузка QR..."))
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Нативный Smart QR (без браузера)"))
+                                    .child(div().text_xs().text_color(t.text_muted).child("PIN привязки (15 мин):"))
+                                    .child(div().text_xl().font_weight(FontWeight::BOLD).text_color(t.accent_soft).child(qr.pin.clone().unwrap_or_else(|| "—".into())))
+                                    .child(div().text_xs().text_color(t.text_secondary).child(format!("LAN: {}", st.remote_ip.as_deref().unwrap_or("—"))))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap_2()
+                                            .child(self.btn(t, "qr-regen", "Обновить PIN и QR", true, |this, cx| {
+                                                let b = Arc::clone(&this.bridge);
+                                                std::thread::spawn(move || { let _ = b.generate_new_pin(); });
+                                                cx.notify();
+                                            }, cx))
+                                            .child(self.btn(t, "net-wol", "Wake-on-LAN", false, |this, cx| {
+                                                let b = Arc::clone(&this.bridge);
+                                                std::thread::spawn(move || { let _ = b.wake_server(); });
+                                                cx.notify();
+                                            }, cx)),
+                                    ),
+                            ),
+                    )
+                    // Auto-Failover Priority Card
+                    .child(
+                        div()
+                            .p_4()
+                            .rounded(px(10.0))
+                            .bg(t.bg_card)
                             .border_1()
                             .border_color(t.border)
                             .flex()
                             .flex_col()
-                            .gap_1()
-                            .child(div().text_xs().text_color(t.text_muted).child("PIN привязки (15 мин)"))
-                            .child(div().text_xl().font_weight(FontWeight::BOLD).text_color(t.accent_soft).child(qr.pin.clone().unwrap_or_else(|| "Откройте Smart QR".into())))
-                            .child(div().text_xs().text_color(t.text_secondary).child(format!("LAN: {}", st.remote_ip.as_deref().unwrap_or("—"))))
-                            .child(div().text_xs().text_color(t.text_secondary).child(format!("HTTPS: {}", st.remote_url.as_deref().unwrap_or("не задан")))),
-                    )
-                    .child(
-                        div()
-                            .flex()
                             .gap_2()
-                            .child(self.btn(t, "net-qr", "Открыть Smart QR", true, |this, _| {
-                                win_shell::open_url_in_default_browser(this.bridge.base_url());
-                            }, cx))
-                            .child(self.btn(t, "net-wol", "Разбудить сервер (WoL)", false, |this, cx| {
-                                let b = Arc::clone(&this.bridge);
-                                std::thread::spawn(move || { let _ = b.wake_server(); });
-                                cx.notify();
-                            }, cx)),
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Auto-Failover маршрутизация"))
+                                    .child(self.pill(self.snapshot.active_route.label_ru(), if route_ok { t.ok } else { t.warn }, if route_ok { t.ok_bg } else { t.warn_bg })),
+                            )
+                            .child(div().p_2().rounded(px(7.0)).bg(t.bg_subtle).border_1().border_color(t.border).text_xs().text_color(t.text).child(format!(
+                                "1. LAN Wi-Fi ({}) — {}",
+                                st.remote_ip.as_deref().unwrap_or("—"),
+                                self.snapshot.last_lan_ms.map(|m| format!("{m} мс")).unwrap_or_else(|| "недоступен".into())
+                            )))
+                            .child(div().p_2().rounded(px(7.0)).bg(t.bg_subtle).border_1().border_color(t.border).text_xs().text_color(t.text).child(format!(
+                                "2. Tuna HTTPS — {}",
+                                self.snapshot.last_tuna_ms.map(|m| format!("{m} мс")).unwrap_or_else(|| "ожидание".into())
+                            )))
+                            .child(div().p_2().rounded(px(7.0)).bg(t.bg_subtle).border_1().border_color(t.border).text_xs().text_color(t.text).child(format!(
+                                "3. Offline Spool — {} / 20 заданий в буфере",
+                                st.buffered_count
+                            ))),
                     ),
             )
+            // 60s RTT Telemetry Bar Chart
             .child(
                 div()
                     .p_4()
@@ -1224,10 +1638,35 @@ impl CanonStudioView {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Узлы и буфер Offline Spool"))
-                    .child(div().p_3().rounded(px(7.0)).bg(t.bg_subtle).border_1().border_color(t.border).text_xs().text_color(t.text).child(format!("Роль: {} · Локальный хост: {}", st.role, st.host_name)))
-                    .child(div().p_3().rounded(px(7.0)).bg(t.bg_subtle).border_1().border_color(t.border).text_xs().text_color(t.text).child(format!("Удалённый сервер: {} ({})", st.remote_host_name.as_deref().unwrap_or("—"), if st.server_online { "В сети" } else { "Не в сети" })))
-                    .child(div().p_3().rounded(px(7.0)).bg(t.bg_subtle).border_1().border_color(t.border).text_xs().text_color(t.text).child(format!("Offline Spool: {} заданий ожидают отправки", st.buffered_count))),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Телеметрия задержек (последние 60 сек)"))
+                            .child(div().text_xs().text_color(t.text_muted).child("Синий — LAN · Зелёный — Tuna HTTPS · Красный — обрыв")),
+                    )
+                    .child(
+                        div()
+                            .h(px(110.0))
+                            .w_full()
+                            .flex()
+                            .items_end()
+                            .gap(px(2.0))
+                            .when(samples.is_empty(), |el| {
+                                el.child(div().text_xs().text_color(t.text_muted).child("Сбор первых точек RTT..."))
+                            })
+                            .children(samples.iter().map(|s| {
+                                let (h, col) = if let Some(ms) = s.lan_ms {
+                                    (((ms as f32) * 1.4).clamp(6.0, 100.0), t.accent)
+                                } else if let Some(ms) = s.tuna_ms {
+                                    (((ms as f32) * 1.1).clamp(10.0, 100.0), t.ok)
+                                } else {
+                                    (16.0, t.err)
+                                };
+                                div().flex_1().h(px(h)).rounded_t(px(2.0)).bg(col)
+                            })),
+                    ),
             )
     }
 
@@ -1242,7 +1681,6 @@ impl CanonStudioView {
             .flex()
             .flex_col()
             .gap_3()
-            // 4 subsystem tiles
             .child(
                 div()
                     .grid()
@@ -1251,9 +1689,8 @@ impl CanonStudioView {
                     .child(self.health_tile(t, "USB CAPT", "VID_04A9 / PID_2676", true))
                     .child(self.health_tile(t, "IPP / HTTP мост", "127.0.0.1:16310", self.snapshot.online))
                     .child(self.health_tile(t, "UDP Discovery", "Порт :16311", self.snapshot.online))
-                    .child(self.health_tile(t, "Tuna HTTPS", self.snapshot.status.remote_url.as_deref().unwrap_or("Локально"), self.snapshot.status.remote_url.is_some())),
+                    .child(self.health_tile(t, "Tuna HTTPS", self.snapshot.last_tuna_ms.map(|m| format!("{m} мс")).as_deref().unwrap_or("Локально"), self.snapshot.last_tuna_ms.is_some())),
             )
-            // Built-in GitHub updater
             .child(
                 div()
                     .p_4()
@@ -1277,19 +1714,14 @@ impl CanonStudioView {
                             )),
                     )
                     .when_some(chk.clone(), |el, c| {
-                        el.child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_secondary)
-                                .child(format!(
-                                    "Текущая: v{} · GitHub: {} · exe={} apk={} SHA256={}",
-                                    c.current_version,
-                                    c.tag_name,
-                                    if c.has_exe_asset { "да" } else { "нет" },
-                                    if c.has_apk_asset { "да" } else { "нет" },
-                                    if c.has_sha256_sums { "да" } else { "нет" },
-                                )),
-                        )
+                        el.child(div().text_xs().text_color(t.text_secondary).child(format!(
+                            "Текущая: v{} · GitHub: {} · exe={} apk={} SHA256={}",
+                            c.current_version,
+                            c.tag_name,
+                            if c.has_exe_asset { "да" } else { "нет" },
+                            if c.has_apk_asset { "да" } else { "нет" },
+                            if c.has_sha256_sums { "да" } else { "нет" },
+                        )))
                     })
                     .child(
                         div()
@@ -1306,7 +1738,6 @@ impl CanonStudioView {
                             }, cx)),
                     ),
             )
-            // Log viewer
             .child(
                 div()
                     .p_4()
@@ -1390,6 +1821,13 @@ impl CanonStudioView {
 
     fn render_palette(&self, t: UiTheme, cx: &mut Context<Self>) -> impl IntoElement {
         let cmds = filter_commands(&self.palette_query);
+        let q_display = if self.palette_query.is_empty() {
+            "Начните вводить команду (↑/↓/Enter)...".to_string()
+        } else {
+            self.palette_query.clone()
+        };
+        let q_color = if self.palette_query.is_empty() { t.text_muted } else { t.text };
+
         div()
             .id("pal-overlay")
             .absolute()
@@ -1405,7 +1843,7 @@ impl CanonStudioView {
             .child(
                 div()
                     .id("pal-box")
-                    .w(px(500.0))
+                    .w(px(540.0))
                     .rounded(px(12.0))
                     .bg(t.bg_card)
                     .border_1()
@@ -1418,16 +1856,22 @@ impl CanonStudioView {
                         div()
                             .px_3()
                             .py_2()
-                            .border_b_1()
-                            .border_color(t.border)
+                            .rounded(px(7.0))
+                            .bg(t.bg_input)
+                            .border_1()
+                            .border_color(t.accent)
                             .flex()
                             .items_center()
                             .justify_between()
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Командная палитра"))
-                            .child(div().text_xs().text_color(t.text_muted).child("ESC закрыть")),
+                            .child(div().text_sm().text_color(q_color).child(q_display))
+                            .child(div().text_xs().text_color(t.text_muted).child("ESC · Ctrl+Alt+P")),
                     )
+                    .when(cmds.is_empty(), |el| {
+                        el.child(div().py_4().text_center().text_xs().text_color(t.text_muted).child("Команды не найдены"))
+                    })
                     .children(cmds.into_iter().enumerate().map(|(i, c)| {
                         let action = c.action;
+                        let sel = i == self.palette_selected;
                         div()
                             .id(("pal", i))
                             .px_3()
@@ -1437,11 +1881,28 @@ impl CanonStudioView {
                             .items_center()
                             .justify_between()
                             .cursor_pointer()
-                            .hover(|s| s.bg(t.accent_bg))
+                            .when(sel, |el| el.bg(t.accent_bg))
                             .on_click(cx.listener(move |this, _, _, cx| this.run_palette_action(action, cx)))
-                            .child(div().text_sm().text_color(t.text).child(c.label))
+                            .child(div().text_sm().text_color(if sel { t.accent_soft } else { t.text }).child(c.label))
                             .child(div().text_xs().text_color(t.text_muted).child(c.hint))
-                    })),
+                    }))
+                    .when(!self.snapshot.history.records.is_empty(), |el| {
+                        el.child(div().px_3().pt_2().text_xs().text_color(t.text_muted).child("НЕДАВНИЕ ФАЙЛЫ (ИЗ ИСТОРИИ)"))
+                            .children(self.snapshot.history.records.iter().take(3).enumerate().map(|(i, r)| {
+                                div()
+                                    .id(("pal-rec", i))
+                                    .px_3()
+                                    .py_1()
+                                    .rounded(px(6.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(r.document_name.clone())
+                                    .child(format!("{} стр.", r.pages))
+                            }))
+                    }),
             )
     }
 }
@@ -1455,6 +1916,10 @@ impl Focusable for CanonStudioView {
 impl Render for CanonStudioView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = UiTheme::from_mode(self.theme_mode);
+        if self.compact_mode {
+            return self.render_compact_widget(t, cx).into_any_element();
+        }
+
         let content = match self.page {
             Page::Overview => self.render_overview(t, cx).into_any_element(),
             Page::Queue => self.render_queue(t, cx).into_any_element(),
@@ -1468,8 +1933,11 @@ impl Render for CanonStudioView {
             .id("root-studio")
             .track_focus(&self.focus_handle)
             .key_context("CanonStudio")
+            .on_key_down(cx.listener(|this, ev, _, cx| this.handle_palette_key_down(ev, cx)))
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 this.palette_open = !this.palette_open;
+                this.palette_query.clear();
+                this.palette_selected = 0;
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &CloseOverlay, _, cx| {
@@ -1480,8 +1948,10 @@ impl Render for CanonStudioView {
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 if let Some(first) = paths.paths().first() {
                     this.selected_file = Some(first.clone());
+                    this.preview_page = 1;
+                    this.selected_pages = vec![1];
                     this.page = Page::QuickPrint;
-                    cx.notify();
+                    this.trigger_capt_preview(cx);
                 }
             }))
             .relative()
@@ -1507,6 +1977,7 @@ impl Render for CanonStudioView {
                             .flex()
                             .flex_col()
                             .gap_3()
+                            .child(self.render_update_banner(t, cx))
                             .child(
                                 div()
                                     .flex()
@@ -1527,6 +1998,7 @@ impl Render for CanonStudioView {
                     ),
             )
             .when(self.palette_open, |el| el.child(self.render_palette(t, cx)))
+            .into_any_element()
     }
 }
 

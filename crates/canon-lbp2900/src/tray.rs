@@ -6,6 +6,9 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL,
+};
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
     NIIF_INFO, NOTIFYICONDATAW,
@@ -23,6 +26,9 @@ const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
 const CMD_OPEN: usize = 1001;
 const CMD_TESTPAGE: usize = 1002;
 const CMD_EXIT: usize = 1003;
+const HOTKEY_OPEN_ID: i32 = 1;
+const WM_HOTKEY: u32 = 0x0312;
+const VK_P: u32 = 0x50;
 
 static TRAY_HWND: OnceLock<Mutex<isize>> = OnceLock::new();
 
@@ -113,6 +119,12 @@ unsafe extern "system" fn wnd_proc(
                         );
                         let _ = DestroyMenu(menu);
                     }
+                    return LRESULT(0);
+                }
+            }
+            WM_HOTKEY => {
+                if wparam.0 == HOTKEY_OPEN_ID as usize {
+                    (ctx.callbacks.on_open)();
                     return LRESULT(0);
                 }
             }
@@ -207,12 +219,15 @@ pub fn run_tray_loop(callbacks: TrayCallbacks, running: Arc<AtomicBool>) {
         let slot = TRAY_HWND.get_or_init(|| Mutex::new(0));
         *slot.lock().unwrap() = hwnd.0 as isize;
 
+        let _ = RegisterHotKey(hwnd, HOTKEY_OPEN_ID, MOD_CONTROL | MOD_ALT, VK_P);
+
         let mut msg = MSG::default();
         while running.load(Ordering::SeqCst) && GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
 
+        let _ = UnregisterHotKey(hwnd, HOTKEY_OPEN_ID);
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
         *slot.lock().unwrap() = 0;
         let _ = Box::from_raw(ctx_ptr);

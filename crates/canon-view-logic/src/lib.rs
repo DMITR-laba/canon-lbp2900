@@ -214,6 +214,55 @@ pub fn filter_logs<T>(items: &[T], level_filter: &str, query: &str, mut extract:
         .collect()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RttSample {
+    pub lan_ms: Option<u32>,
+    pub tuna_ms: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RouteState {
+    LocalUsb,
+    Lan,
+    TunaFailover,
+    OfflineSpool,
+}
+
+impl RouteState {
+    pub fn label_ru(self) -> &'static str {
+        match self {
+            RouteState::LocalUsb => "Прямой USB CAPT",
+            RouteState::Lan => "LAN Wi-Fi",
+            RouteState::TunaFailover => "Failover: Tuna HTTPS",
+            RouteState::OfflineSpool => "Offline Spool (буфер)",
+        }
+    }
+}
+
+pub fn select_route(role: &str, lan_ms: Option<u32>, tuna_ms: Option<u32>) -> RouteState {
+    if !role.eq_ignore_ascii_case("WifiClient") {
+        return RouteState::LocalUsb;
+    }
+    if lan_ms.is_some() {
+        RouteState::Lan
+    } else if tuna_ms.is_some() {
+        RouteState::TunaFailover
+    } else {
+        RouteState::OfflineSpool
+    }
+}
+
+pub fn format_selected_pages(pages: &[u32]) -> String {
+    let mut sorted = pages.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    sorted
+        .iter()
+        .map(|p| p.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub fn normalize_bars(values: &[u32], max_height_px: f32, min_height_px: f32) -> Vec<f32> {
     let max_val = values.iter().copied().max().unwrap_or(0).max(1) as f32;
     values
@@ -262,5 +311,11 @@ mod tests {
 
         let bars = normalize_bars(&[0, 5, 10], 100.0, 4.0);
         assert_eq!(bars, vec![4.0, 50.0, 100.0]);
+
+        assert_eq!(select_route("WifiClient", Some(2), Some(28)), RouteState::Lan);
+        assert_eq!(select_route("WifiClient", None, Some(28)), RouteState::TunaFailover);
+        assert_eq!(select_route("WifiClient", None, None), RouteState::OfflineSpool);
+        assert_eq!(select_route("WifiServer", None, None), RouteState::LocalUsb);
+        assert_eq!(format_selected_pages(&[5, 1, 3, 1]), "1, 3, 5");
     }
 }

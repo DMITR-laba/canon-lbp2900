@@ -117,3 +117,26 @@ pub fn open_url_in_default_browser(url: &str) {
         );
     }
 }
+
+pub fn set_always_on_top(hwnd: HWND, topmost: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+    if hwnd.0.is_null() {
+        return;
+    }
+    unsafe {
+        let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        let _ = SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+pub fn resize_window(hwnd: HWND, width: i32, height: i32) {
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOMOVE, SWP_NOZORDER};
+    if hwnd.0.is_null() {
+        return;
+    }
+    unsafe {
+        let _ = SetWindowPos(hwnd, HWND::default(), 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER);
+    }
+}
