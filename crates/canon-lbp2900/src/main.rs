@@ -59,7 +59,32 @@ fn is_port_listening(port: u16) -> bool {
     .is_ok()
 }
 
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let log_dir = capt_core::default_data_dir().join("logs");
+        let _ = std::fs::create_dir_all(&log_dir);
+        let path = log_dir.join("panic.log");
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "unknown".to_string());
+        let msg = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "non-string panic payload".to_string()
+        };
+        let line = format!("{} | {} | {}\n", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0), loc, msg);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            use std::io::Write;
+            let _ = f.write_all(line.as_bytes());
+        }
+    }));
+}
+
 fn main() {
+    install_panic_hook();
     let args = parse_args();
     let probe_port = args.port.unwrap_or(16310);
 

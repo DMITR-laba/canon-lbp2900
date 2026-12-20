@@ -48,9 +48,17 @@ pub struct CanonStudioView {
     manual_duplex: bool,
     toast_enabled: bool,
     taskbar_progress: bool,
+    toast_flag: Arc<AtomicBool>,
+    taskbar_flag: Arc<AtomicBool>,
+    stop_poll: Arc<AtomicBool>,
     compact_mode: bool,
-    mica_applied: bool,
     focus_handle: FocusHandle,
+}
+
+impl Drop for CanonStudioView {
+    fn drop(&mut self) {
+        self.stop_poll.store(true, Ordering::SeqCst);
+    }
 }
 
 impl CanonStudioView {
@@ -60,43 +68,73 @@ impl CanonStudioView {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus_handle = cx.focus_handle();
-        let snap = bridge.snapshot.lock().unwrap().clone();
+        let snap = bridge
+            .snapshot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
 
-        let bg_bridge = Arc::clone(&bridge);
-        cx.spawn(async move |this, cx| {
+        let toast_flag = Arc::new(AtomicBool::new(true));
+        let taskbar_flag = Arc::new(AtomicBool::new(true));
+        let stop_poll = Arc::new(AtomicBool::new(false));
+
+        // Dedicated OS thread for ALL blocking HTTP, COM (ITaskbarList3), Shell_NotifyIconW, and DWM calls.
+        // Never invoke Win32/COM calls inside GPUI's `this.update(cx, ...)` — STA message pumping causes
+        // re-entrant `handle.update` panics (0xc0000409 / BorrowMutError in gpui window.rs:2586).
+        let poll_bridge = Arc::clone(&bridge);
+        let poll_toast = Arc::clone(&toast_flag);
+        let poll_taskbar = Arc::clone(&taskbar_flag);
+        let poll_stop = Arc::clone(&stop_poll);
+        let initial_dark = initial_theme == ThemeMode::Dark;
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(250));
             let taskbar = win_shell::TaskbarProgress::new();
-            loop {
-                let (tb_pct, toast) = bg_bridge.refresh_once();
-                let updated = bg_bridge.snapshot.lock().unwrap().clone();
+            let mut mica_applied = false;
+            while !poll_stop.load(Ordering::SeqCst) {
+                let (tb_pct, toast) = poll_bridge.refresh_once();
+                if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
+                    if !mica_applied {
+                        win_shell::apply_win11_backdrop(hwnd, initial_dark);
+                        mica_applied = true;
+                    }
+                    if poll_taskbar.load(Ordering::SeqCst) {
+                        taskbar.set(hwnd, tb_pct);
+                    } else {
+                        taskbar.set(hwnd, None);
+                    }
+                }
+                if poll_toast.load(Ordering::SeqCst) {
+                    if let Some((t, b)) = toast {
+                        tray::show_balloon_toast(&t, &b);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(1000));
+            }
+        });
+
+        // Pure, non-blocking UI snapshot sync task on GPUI executor.
+        let ui_bridge = Arc::clone(&bridge);
+        let ui_stop = Arc::clone(&stop_poll);
+        cx.spawn(async move |this, cx| {
+            while !ui_stop.load(Ordering::SeqCst) {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                let updated = ui_bridge
+                    .snapshot
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
                 let keep_going = this
                     .update(cx, |view, cx| {
                         view.snapshot = updated;
                         view.ensure_qr_image();
-                        if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
-                            if !view.mica_applied {
-                                win_shell::apply_win11_backdrop(hwnd, view.theme_mode == ThemeMode::Dark);
-                                view.mica_applied = true;
-                            }
-                            if view.taskbar_progress {
-                                taskbar.set(hwnd, tb_pct);
-                            } else {
-                                taskbar.set(hwnd, None);
-                            }
-                        }
-                        if view.toast_enabled {
-                            if let Some((t, b)) = toast {
-                                tray::show_balloon_toast(&t, &b);
-                            }
-                        }
                         cx.notify();
                     })
                     .is_ok();
                 if !keep_going {
                     break;
                 }
-                cx.background_executor()
-                    .timer(Duration::from_millis(1000))
-                    .await;
             }
         })
         .detach();
@@ -129,8 +167,10 @@ impl CanonStudioView {
             manual_duplex: true,
             toast_enabled: true,
             taskbar_progress: true,
+            toast_flag,
+            taskbar_flag,
+            stop_poll,
             compact_mode: false,
-            mica_applied: false,
             focus_handle,
         }
     }
@@ -155,28 +195,32 @@ impl CanonStudioView {
 
     fn toggle_compact_widget(&mut self, cx: &mut Context<Self>) {
         self.compact_mode = !self.compact_mode;
-        if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
-            if self.compact_mode {
-                win_shell::resize_window(hwnd, 340, 238);
-                win_shell::set_always_on_top(hwnd, true);
-            } else {
-                win_shell::set_always_on_top(hwnd, false);
-                win_shell::resize_window(hwnd, 1240, 820);
+        let compact = self.compact_mode;
+        std::thread::spawn(move || {
+            if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
+                if compact {
+                    win_shell::resize_window(hwnd, 340, 238);
+                    win_shell::set_always_on_top(hwnd, true);
+                } else {
+                    win_shell::set_always_on_top(hwnd, false);
+                    win_shell::resize_window(hwnd, 1240, 820);
+                }
             }
-        }
+        });
         cx.notify();
     }
 
     fn toggle_theme(&mut self, cx: &mut Context<Self>) {
         self.theme_mode = self.theme_mode.toggle();
-        if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
-            win_shell::apply_win11_backdrop(hwnd, self.theme_mode == ThemeMode::Dark);
-        }
+        let dark = self.theme_mode == ThemeMode::Dark;
         let b = Arc::clone(&self.bridge);
         let th = self.theme_mode.as_str().to_string();
         let te = self.toast_enabled;
         let tp = self.taskbar_progress;
         std::thread::spawn(move || {
+            if let Some(hwnd) = win_shell::find_app_hwnd(APP_WINDOW_TITLE) {
+                win_shell::apply_win11_backdrop(hwnd, dark);
+            }
             let _ = b.save_ui_prefs(&th, te, tp);
         });
         cx.notify();
@@ -239,16 +283,27 @@ impl CanonStudioView {
     }
 
     fn pick_file_and_open_print(&mut self, cx: &mut Context<Self>) {
-        let picked = rfd::FileDialog::new()
-            .add_filter("Документы и фото", &["pdf", "png", "jpg", "jpeg", "bmp", "docx"])
-            .pick_file();
-        if let Some(path) = picked {
-            self.selected_file = Some(path);
-            self.preview_page = 1;
-            self.selected_pages = vec![1];
-            self.page = Page::QuickPrint;
-            self.trigger_capt_preview(cx);
-        }
+        // Run native modal file dialog off GPUI's UI thread to prevent re-entrant message pumping.
+        cx.spawn(async move |this, cx| {
+            let picked = cx
+                .background_executor()
+                .spawn(async move {
+                    rfd::FileDialog::new()
+                        .add_filter("Документы и фото", &["pdf", "png", "jpg", "jpeg", "bmp", "docx"])
+                        .pick_file()
+                })
+                .await;
+            if let Some(path) = picked {
+                let _ = this.update(cx, |view, cx| {
+                    view.selected_file = Some(path);
+                    view.preview_page = 1;
+                    view.selected_pages = vec![1];
+                    view.page = Page::QuickPrint;
+                    view.trigger_capt_preview(cx);
+                });
+            }
+        })
+        .detach();
     }
 
     fn submit_selected_file(&mut self, cx: &mut Context<Self>) {
@@ -1055,11 +1110,13 @@ impl CanonStudioView {
                             }, cx))
                             .child(self.switch_row(t, "sw-toast", "Уведомления Windows 11", "Нет бумаги, крышка, Auto-Failover", self.toast_enabled, |this, cx| {
                                 this.toast_enabled = !this.toast_enabled;
+                                this.toast_flag.store(this.toast_enabled, Ordering::SeqCst);
                                 this.save_ui_prefs_async();
                                 cx.notify();
                             }, cx))
                             .child(self.switch_row(t, "sw-taskbar", "Прогресс в панели задач", "ITaskbarList3 на иконке приложения", self.taskbar_progress, |this, cx| {
                                 this.taskbar_progress = !this.taskbar_progress;
+                                this.taskbar_flag.store(this.taskbar_progress, Ordering::SeqCst);
                                 this.save_ui_prefs_async();
                                 cx.notify();
                             }, cx)),

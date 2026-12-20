@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "canon-lbp2900"
-version = "3.1.0"
+version = "3.1.1"
 dependencies = [
  "base64 0.22.1",
  "canon-view-logic",
@@ -981,11 +981,11 @@ dependencies = [
 
 [[package]]
 name = "canon-view-logic"
-version = "3.1.0"
+version = "3.1.1"
 
 [[package]]
 name = "capt-core"
-version = "3.1.0"
+version = "3.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3902,7 +3902,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "ipp-bridge"
-version = "3.1.0"
+version = "3.1.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -7622,7 +7622,7 @@ checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
 
 [[package]]
 name = "usb-transport"
-version = "3.1.0"
+version = "3.1.1"
 dependencies = [
  "async-trait",
  "capt-core",
