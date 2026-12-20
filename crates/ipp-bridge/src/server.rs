@@ -2895,7 +2895,18 @@ pub fn render_mono_page_to_png_preview(page: &PrintPageData, dst_w: u32, dst_h: 
 async fn post_preview_capt(
     Json(req): Json<PreviewCaptRequest>,
 ) -> impl IntoResponse {
-    let page_num = req.page.max(1);
+    let is_pdf = req.file_bytes.starts_with(b"%PDF")
+        || req
+            .file_name
+            .as_deref()
+            .map(|n| n.to_ascii_lowercase().ends_with(".pdf"))
+            .unwrap_or(false);
+    let total_pages: u32 = if is_pdf {
+        crate::raster::pdf::count_pdf_pages(&req.file_bytes).unwrap_or(1)
+    } else {
+        1
+    };
+    let page_num = req.page.clamp(1, total_pages as i32);
     let mut prof = PrintProfile::from_preset(capt_core::PrintPreset::from_u8(req.preset.max(0) as u8));
     prof.threshold = req.threshold.clamp(40, 235);
     if req.grid_boost {
@@ -2935,6 +2946,7 @@ async fn post_preview_capt(
     Json(serde_json::json!({
         "pngBase64": png_b64,
         "page": page_num,
+        "totalPages": total_pages,
         "tonerEstimatePercent": toner_est,
         "width": 360,
         "height": 508,

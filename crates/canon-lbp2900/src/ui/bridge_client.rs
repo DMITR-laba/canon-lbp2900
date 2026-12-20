@@ -470,7 +470,17 @@ impl BridgeClient {
     }
 
     pub fn set_notice(&self, msg: impl Into<String>) {
-        self.snapshot.lock().unwrap().last_notice = Some(msg.into());
+        self.snapshot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .last_notice = Some(msg.into());
+    }
+
+    pub fn clear_notice(&self) {
+        self.snapshot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .last_notice = None;
     }
 
     pub fn print_test_page(&self) -> Result<(), String> {
@@ -538,18 +548,31 @@ impl BridgeClient {
     }
 
     pub fn generate_new_pin(&self) -> Result<(), String> {
-        let _ = self
-            .client
-            .post(format!("{}/api/wifi/pin", self.base_url))
-            .send()
-            .map_err(|e| e.to_string())?;
+        let is_server = self
+            .snapshot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .status
+            .role
+            .eq_ignore_ascii_case("WifiServer");
+        let qr_url = if is_server {
+            let _ = self
+                .client
+                .post(format!("{}/api/wifi/pin", self.base_url))
+                .send()
+                .map_err(|e| e.to_string())?;
+            format!("{}/api/wifi/qr-info", self.base_url)
+        } else {
+            // In WifiClient mode, never mutate role to WifiServer — request a fresh remote PIN instead.
+            format!("{}/api/wifi/qr-info?fresh=1", self.base_url)
+        };
         if let Ok(q) = self
             .client
-            .get(format!("{}/api/wifi/qr-info", self.base_url))
+            .get(qr_url)
             .send()
             .and_then(|r| r.json::<QrInfoSnapshot>())
         {
-            self.snapshot.lock().unwrap().qr_info = q;
+            self.snapshot.lock().unwrap_or_else(|e| e.into_inner()).qr_info = q;
         }
         self.set_notice("PIN и QR-код обновлены (15 мин)");
         Ok(())
@@ -609,7 +632,7 @@ impl BridgeClient {
         threshold: i32,
         grid_boost: bool,
         preset: i32,
-    ) -> Result<(Vec<u8>, f64), String> {
+    ) -> Result<(Vec<u8>, f64, u32), String> {
         let file_name = path
             .file_name()
             .and_then(|n| n.to_str())
@@ -633,7 +656,13 @@ impl BridgeClient {
             .send()
             .map_err(|e| e.to_string())?;
         if !resp.status().is_success() {
-            return Err(format!("Ошибка предпросмотра: HTTP {}", resp.status()));
+            let status = resp.status();
+            let err_msg = resp
+                .json::<serde_json::Value>()
+                .ok()
+                .and_then(|v| v.get("error").and_then(|s| s.as_str()).map(|s| s.to_string()))
+                .unwrap_or_else(|| format!("HTTP {status}"));
+            return Err(format!("Ошибка предпросмотра: {err_msg}"));
         }
         let val: serde_json::Value = resp.json().map_err(|e| e.to_string())?;
         let png_b64 = val
@@ -647,7 +676,12 @@ impl BridgeClient {
             .get("tonerEstimatePercent")
             .and_then(|v| v.as_f64())
             .unwrap_or(0.0);
-        Ok((png_bytes, toner))
+        let total_pages = val
+            .get("totalPages")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(1)
+            .max(1) as u32;
+        Ok((png_bytes, toner, total_pages))
     }
 
     pub fn print_file(

@@ -15,6 +15,16 @@ pub async fn render_pdf_async(
         .map_err(|e| format!("PDF task panicked: {e}"))?
 }
 
+pub fn count_pdf_pages(pdf_bytes: &[u8]) -> Option<u32> {
+    let pdf = Pdf::new(pdf_bytes.to_vec()).ok()?;
+    let n = pdf.pages().len();
+    if n == 0 {
+        None
+    } else {
+        Some(n as u32)
+    }
+}
+
 pub fn render_pdf_sync(
     pdf_bytes: &[u8],
     profile: &PrintProfile,

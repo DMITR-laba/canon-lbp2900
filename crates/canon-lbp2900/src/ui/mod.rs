@@ -37,6 +37,8 @@ pub struct CanonStudioView {
     threshold: i32,
     grid_boost: bool,
     preview_page: u32,
+    preview_total_pages: u32,
+    page_window_start: u32,
     selected_pages: Vec<u32>,
     preview_image: Option<Arc<Image>>,
     preview_toner_est: Option<f64>,
@@ -156,6 +158,8 @@ impl CanonStudioView {
             threshold: 135,
             grid_boost: false,
             preview_page: 1,
+            preview_total_pages: 1,
+            page_window_start: 1,
             selected_pages: vec![1],
             preview_image: None,
             preview_toner_est: None,
@@ -267,12 +271,25 @@ impl CanonStudioView {
             let _ = this.update(cx, |view, cx| {
                 view.preview_loading = false;
                 match res {
-                    Ok((png_bytes, toner)) => {
+                    Ok((png_bytes, toner, total_pages)) => {
+                        let tp = total_pages.max(1);
+                        view.preview_total_pages = tp;
+                        view.preview_page = view.preview_page.clamp(1, tp);
+                        view.selected_pages.retain(|&p| p >= 1 && p <= tp);
+                        if view.selected_pages.is_empty() {
+                            view.selected_pages.push(1);
+                        }
+                        if view.page_window_start > tp {
+                            view.page_window_start = 1;
+                        }
                         view.preview_image = Some(Arc::new(Image::from_bytes(ImageFormat::Png, png_bytes)));
                         view.preview_toner_est = Some(toner);
+                        view.bridge.clear_notice();
+                        view.snapshot.last_notice = None;
                     }
                     Err(e) => {
-                        view.bridge.set_notice(e);
+                        view.bridge.set_notice(e.clone());
+                        view.snapshot.last_notice = Some(e);
                     }
                 }
                 cx.notify();
@@ -297,6 +314,8 @@ impl CanonStudioView {
                 let _ = this.update(cx, |view, cx| {
                     view.selected_file = Some(path);
                     view.preview_page = 1;
+                    view.preview_total_pages = 1;
+                    view.page_window_start = 1;
                     view.selected_pages = vec![1];
                     view.page = Page::QuickPrint;
                     view.trigger_capt_preview(cx);
@@ -1281,11 +1300,18 @@ impl CanonStudioView {
             .and_then(|n| n.to_str())
             .map(|s| format!("Файл: {s}"))
             .unwrap_or_else(|| "Выберите PDF / PNG / DOCX для DirectLook превью".into());
-        let pages_txt = if self.selected_pages.is_empty() {
-            "все".into()
+        let pages_txt = if self.preview_total_pages <= 1 {
+            "1 стр.".into()
+        } else if self.selected_pages.is_empty()
+            || self.selected_pages.len() == self.preview_total_pages as usize
+        {
+            format!("все {} стр.", self.preview_total_pages)
         } else {
-            format_selected_pages(&self.selected_pages)
+            format!("стр.: {}", format_selected_pages(&self.selected_pages))
         };
+        let win_end = (self.page_window_start + 7).min(self.preview_total_pages);
+        let has_prev_win = self.page_window_start > 1;
+        let has_next_win = win_end < self.preview_total_pages;
 
         div()
             .grid()
@@ -1340,27 +1366,50 @@ impl CanonStudioView {
                                 )
                             }),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(div().text_xs().text_color(t.text_secondary).child("Стр.:"))
-                            .children((1u32..=6).map(|n| {
-                                let chosen = self.selected_pages.contains(&n);
-                                self.btn(t, ("pg", n as usize), format!("{n}"), chosen, move |this, cx| {
-                                    this.preview_page = n;
-                                    if let Some(pos) = this.selected_pages.iter().position(|&x| x == n) {
-                                        if this.selected_pages.len() > 1 {
-                                            this.selected_pages.remove(pos);
-                                        }
-                                    } else {
-                                        this.selected_pages.push(n);
-                                    }
-                                    this.trigger_capt_preview(cx);
-                                }, cx)
-                            })),
-                    ),
+                    .when(self.selected_file.is_some(), |el| {
+                        el.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .when(self.preview_total_pages <= 1, |row| {
+                                    row.child(self.pill("1 стр. (весь документ)", t.accent_soft, t.accent_bg))
+                                })
+                                .when(self.preview_total_pages > 1, |row| {
+                                    row.child(div().text_xs().text_color(t.text_secondary).child(format!("Стр. (всего {}):", self.preview_total_pages)))
+                                        .when(has_prev_win, |r| {
+                                            r.child(self.btn(t, "pg-prev", "‹", false, |this, cx| {
+                                                this.page_window_start = this.page_window_start.saturating_sub(8).max(1);
+                                                cx.notify();
+                                            }, cx))
+                                        })
+                                        .children((self.page_window_start..=win_end).map(|n| {
+                                            let chosen = self.selected_pages.contains(&n);
+                                            self.btn(t, ("pg", n as usize), format!("{n}"), chosen, move |this, cx| {
+                                                this.preview_page = n;
+                                                if let Some(pos) = this.selected_pages.iter().position(|&x| x == n) {
+                                                    if this.selected_pages.len() > 1 {
+                                                        this.selected_pages.remove(pos);
+                                                    }
+                                                } else {
+                                                    this.selected_pages.push(n);
+                                                }
+                                                this.trigger_capt_preview(cx);
+                                            }, cx)
+                                        }))
+                                        .when(has_next_win, |r| {
+                                            r.child(self.btn(t, "pg-next", "›", false, |this, cx| {
+                                                this.page_window_start = (this.page_window_start + 8).min(this.preview_total_pages);
+                                                cx.notify();
+                                            }, cx))
+                                        })
+                                        .child(self.btn(t, "pg-all", "Все", self.selected_pages.len() == self.preview_total_pages as usize, |this, cx| {
+                                            this.selected_pages = (1..=this.preview_total_pages).collect();
+                                            cx.notify();
+                                        }, cx))
+                                }),
+                        )
+                    }),
             )
             // Right: Controls
             .child(
@@ -1474,7 +1523,7 @@ impl CanonStudioView {
                                     .child(self.btn(t, "cp-p", "+", false, |this, cx| { this.copies = (this.copies + 1).min(99); cx.notify(); }, cx)),
                             ),
                     )
-                    .child(self.btn(t, "qp-send", format!("Печатать (стр.: {pages_txt})"), true, |this, cx| this.submit_selected_file(cx), cx)),
+                    .child(self.btn(t, "qp-send", format!("Печатать ({pages_txt})"), true, |this, cx| this.submit_selected_file(cx), cx)),
             )
     }
 
@@ -2006,6 +2055,8 @@ impl Render for CanonStudioView {
                 if let Some(first) = paths.paths().first() {
                     this.selected_file = Some(first.clone());
                     this.preview_page = 1;
+                    this.preview_total_pages = 1;
+                    this.page_window_start = 1;
                     this.selected_pages = vec![1];
                     this.page = Page::QuickPrint;
                     this.trigger_capt_preview(cx);
@@ -2048,7 +2099,17 @@ impl Render for CanonStudioView {
                                             .child(div().text_xs().text_color(t.text_secondary).child(self.page.subtitle_ru())),
                                     )
                                     .when_some(self.snapshot.last_notice.clone(), |el, note| {
-                                        el.child(self.pill(note, t.accent_soft, t.accent_bg))
+                                        el.child(
+                                            div()
+                                                .id("notice-dismiss")
+                                                .cursor_pointer()
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.bridge.clear_notice();
+                                                    this.snapshot.last_notice = None;
+                                                    cx.notify();
+                                                }))
+                                                .child(self.pill(format!("{note}  ×"), t.accent_soft, t.accent_bg)),
+                                        )
                                     }),
                             )
                             .child(content),

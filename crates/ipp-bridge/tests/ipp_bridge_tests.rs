@@ -388,6 +388,7 @@ fn qr_matrix_and_preview_helpers_work() {
         .expect("render_mono_page_to_png_preview");
     assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
     assert!(toner > 0.5);
+    assert_eq!(ipp_bridge::raster::pdf::count_pdf_pages(minimal_valid_pdf()), Some(1));
 }
 
 fn minimal_valid_pdf() -> &'static [u8] {
