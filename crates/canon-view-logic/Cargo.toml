@@ -1,0 +1,6 @@
+[package]
+name = "canon-view-logic"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

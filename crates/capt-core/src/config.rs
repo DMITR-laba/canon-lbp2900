@@ -616,6 +616,66 @@ impl Default for UpdateConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WindowStateConfig {
+    #[serde(default)]
+    pub x: Option<f32>,
+    #[serde(default)]
+    pub y: Option<f32>,
+    #[serde(default = "default_window_width")]
+    pub width: f32,
+    #[serde(default = "default_window_height")]
+    pub height: f32,
+    #[serde(default)]
+    pub maximized: bool,
+}
+
+fn default_window_width() -> f32 {
+    1240.0
+}
+
+fn default_window_height() -> f32 {
+    820.0
+}
+
+impl Default for WindowStateConfig {
+    fn default() -> Self {
+        Self {
+            x: None,
+            y: None,
+            width: default_window_width(),
+            height: default_window_height(),
+            maximized: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiPreferencesConfig {
+    #[serde(default = "default_ui_theme")]
+    pub theme: String,
+    #[serde(default = "default_true")]
+    pub toast_enabled: bool,
+    #[serde(default = "default_true")]
+    pub taskbar_progress: bool,
+}
+
+fn default_ui_theme() -> String {
+    "dark".to_string()
+}
+
+impl Default for UiPreferencesConfig {
+    fn default() -> Self {
+        Self {
+            theme: default_ui_theme(),
+            toast_enabled: true,
+            taskbar_progress: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BridgeConfig {
     #[serde(default = "default_schema_version")]
     pub schema_version: i32,
@@ -633,6 +693,10 @@ pub struct BridgeConfig {
     pub toner: TonerCartridgeState,
     #[serde(default)]
     pub update: UpdateConfig,
+    #[serde(default)]
+    pub window: WindowStateConfig,
+    #[serde(default)]
+    pub ui: UiPreferencesConfig,
 }
 
 fn default_schema_version() -> i32 {
@@ -650,6 +714,8 @@ impl Default for BridgeConfig {
             client: ClientWifiConfig::default(),
             toner: TonerCartridgeState::default(),
             update: UpdateConfig::default(),
+            window: WindowStateConfig::default(),
+            ui: UiPreferencesConfig::default(),
         }
     }
 }

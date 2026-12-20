@@ -1,11 +1,15 @@
+pub mod history;
 pub mod ipp;
 pub mod jobs;
+pub mod logging;
 pub mod network;
 pub mod raster;
 pub mod server;
 
 use capt_core::{default_data_dir, BridgeConfigStore, PrinterTransport};
+use history::HistoryStore;
 use jobs::JobQueueManager;
+use logging::RotatingLogStore;
 use network::{
     get_host_network_snapshot, spawn_udp_discovery_service, OfflineSpoolStore, PairingManager,
     RemotePrintRelayService,
@@ -55,6 +59,9 @@ impl BridgeRuntime {
         let data_dir = options.data_dir.unwrap_or_else(default_data_dir);
         let config_path = data_dir.join("bridge-config.json");
         let spool_dir = data_dir.join("spool");
+        let history_store = HistoryStore::new(data_dir.join("print-history.jsonl"));
+        let log_store = RotatingLogStore::new(data_dir.join("logs"));
+        log_store.info("Starting Canon LBP2900 IPP/HTTP bridge runtime");
 
         let config_store = Arc::new(BridgeConfigStore::new(Some(&config_path)));
         let cfg = config_store.load();
@@ -76,6 +83,7 @@ impl BridgeRuntime {
             .custom_transport
             .unwrap_or_else(|| Arc::new(UsbPrintTransport::new()));
         let queue = JobQueueManager::new(transport, Arc::clone(&config_store));
+        queue.attach_stores(Arc::clone(&history_store), Arc::clone(&log_store));
         let shutdown = Arc::new(AtomicBool::new(false));
         let stop_notify = Arc::new(Notify::new());
 
@@ -108,6 +116,8 @@ impl BridgeRuntime {
             pairing,
             queue: Arc::clone(&queue),
             relay,
+            history_store,
+            log_store,
             http_client,
             port,
             require_bearer_on_loopback_for_testing: false,

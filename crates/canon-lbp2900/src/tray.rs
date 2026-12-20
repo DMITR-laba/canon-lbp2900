@@ -1,21 +1,21 @@
-use std::path::Path;
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{
+    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WPARAM,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::{
-    ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE,
-    NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NIIF_INFO, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetWindowLongPtrW, LoadIconW, PostQuitMessage, RegisterClassExW,
-    SetForegroundWindow, SetWindowLongPtrW, TrackPopupMenu, TranslateMessage, GetMessageW,
-    GWLP_USERDATA, IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL, TPM_BOTTOMALIGN,
-    TPM_LEFTALIGN, WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_RBUTTONUP, WNDCLASSEXW,
+    DispatchMessageW, GetCursorPos, GetMessageW, GetWindowLongPtrW, LoadIconW, PostQuitMessage,
+    RegisterClassExW, SetForegroundWindow, SetWindowLongPtrW, TrackPopupMenu, TranslateMessage,
+    GWLP_USERDATA, IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
+    WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSEXW,
     WS_OVERLAPPEDWINDOW,
 };
 
@@ -24,8 +24,10 @@ const CMD_OPEN: usize = 1001;
 const CMD_TESTPAGE: usize = 1002;
 const CMD_EXIT: usize = 1003;
 
+static TRAY_HWND: OnceLock<Mutex<isize>> = OnceLock::new();
+
 pub struct TrayCallbacks {
-    pub port: u16,
+    pub on_open: Box<dyn Fn() + Send + Sync>,
     pub on_test_page: Box<dyn Fn() + Send + Sync>,
     pub on_exit: Box<dyn Fn() + Send + Sync>,
 }
@@ -39,36 +41,35 @@ pub fn acquire_single_instance_mutex(name: PCWSTR) -> bool {
     }
 }
 
-pub fn open_ui_window(port: u16) {
-    let url = format!("http://127.0.0.1:{port}/");
-    let edge_paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    ];
-    if let Some(edge) = edge_paths.into_iter().find(|p| Path::new(p).exists()) {
-        let app_arg = format!("--app={url}");
-        let profile_dir = capt_core::default_data_dir().join("web-profile");
-        let _ = std::fs::create_dir_all(&profile_dir);
-        let profile_arg = format!("--user-data-dir={}", profile_dir.to_string_lossy());
-        if Command::new(edge)
-            .args([&app_arg, &profile_arg, "--window-size=1180,780"])
-            .spawn()
-            .is_ok()
-        {
-            return;
-        }
+fn copy_utf16_into(dst: &mut [u16], text: &str) {
+    dst.fill(0);
+    let max_len = dst.len().saturating_sub(1);
+    for (i, ch) in text.encode_utf16().take(max_len).enumerate() {
+        dst[i] = ch;
     }
+}
 
-    let wide_url: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+pub fn show_balloon_toast(title: &str, body: &str) {
+    let Some(lock) = TRAY_HWND.get() else {
+        return;
+    };
+    let raw = *lock.lock().unwrap();
+    if raw == 0 {
+        return;
+    }
+    let hwnd = HWND(raw as *mut _);
+    let mut nid = NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: 1,
+        uFlags: NIF_INFO,
+        dwInfoFlags: NIIF_INFO,
+        ..Default::default()
+    };
+    copy_utf16_into(&mut nid.szInfoTitle, title);
+    copy_utf16_into(&mut nid.szInfo, body);
     unsafe {
-        let _ = ShellExecuteW(
-            HWND::default(),
-            w!("open"),
-            PCWSTR(wide_url.as_ptr()),
-            None,
-            None,
-            SW_SHOWNORMAL,
-        );
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
 }
 
@@ -89,19 +90,27 @@ unsafe extern "system" fn wnd_proc(
         match msg {
             WM_TRAY_CALLBACK => {
                 let event = (lparam.0 as u32) & 0xFFFF;
-                if event == WM_LBUTTONDBLCLK {
-                    open_ui_window(ctx.callbacks.port);
+                if event == WM_LBUTTONDBLCLK || event == WM_LBUTTONUP {
+                    (ctx.callbacks.on_open)();
                     return LRESULT(0);
                 } else if event == WM_RBUTTONUP {
                     let mut pt = POINT::default();
                     let _ = GetCursorPos(&mut pt);
                     if let Ok(menu) = CreatePopupMenu() {
-                        let _ = AppendMenuW(menu, MF_STRING, CMD_OPEN, w!("Открыть панель управления"));
+                        let _ = AppendMenuW(menu, MF_STRING, CMD_OPEN, w!("Открыть Canon LBP2900 Studio"));
                         let _ = AppendMenuW(menu, MF_STRING, CMD_TESTPAGE, w!("Пробная страница"));
                         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
                         let _ = AppendMenuW(menu, MF_STRING, CMD_EXIT, w!("Выход"));
                         let _ = SetForegroundWindow(hwnd);
-                        let _ = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd, None);
+                        let _ = TrackPopupMenu(
+                            menu,
+                            TPM_LEFTALIGN | TPM_BOTTOMALIGN,
+                            pt.x,
+                            pt.y,
+                            0,
+                            hwnd,
+                            None,
+                        );
                         let _ = DestroyMenu(menu);
                     }
                     return LRESULT(0);
@@ -110,7 +119,7 @@ unsafe extern "system" fn wnd_proc(
             WM_COMMAND => {
                 let cmd = wparam.0 & 0xFFFF;
                 match cmd {
-                    CMD_OPEN => open_ui_window(ctx.callbacks.port),
+                    CMD_OPEN => (ctx.callbacks.on_open)(),
                     CMD_TESTPAGE => (ctx.callbacks.on_test_page)(),
                     CMD_EXIT => {
                         ctx.running.store(false, Ordering::SeqCst);
@@ -122,6 +131,16 @@ unsafe extern "system" fn wnd_proc(
                 return LRESULT(0);
             }
             WM_DESTROY => {
+                let nid = NOTIFYICONDATAW {
+                    cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+                    hWnd: hwnd,
+                    uID: 1,
+                    ..Default::default()
+                };
+                let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+                if let Some(lock) = TRAY_HWND.get() {
+                    *lock.lock().unwrap() = 0;
+                }
                 PostQuitMessage(0);
                 return LRESULT(0);
             }
@@ -133,16 +152,13 @@ unsafe extern "system" fn wnd_proc(
 
 pub fn run_tray_loop(callbacks: TrayCallbacks, running: Arc<AtomicBool>) {
     unsafe {
-        let hinst = GetModuleHandleW(None).unwrap_or_default();
-        let app_icon = LoadIconW(hinst, PCWSTR(1 as *const u16))
-            .unwrap_or_else(|_| LoadIconW(None, IDI_APPLICATION).unwrap_or_default());
-        let class_name = w!("CanonLbp2900RustTrayWindow");
+        let hinstance = GetModuleHandleW(None).unwrap_or_default();
+        let class_name = w!("CanonLbp2900RustTrayClass");
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(wnd_proc),
-            hInstance: hinst.into(),
+            hInstance: hinstance.into(),
             lpszClassName: class_name,
-            hIcon: app_icon,
             ..Default::default()
         };
         RegisterClassExW(&wc);
@@ -150,7 +166,7 @@ pub fn run_tray_loop(callbacks: TrayCallbacks, running: Arc<AtomicBool>) {
         let hwnd = match CreateWindowExW(
             Default::default(),
             class_name,
-            w!("Canon LBP2900"),
+            w!("Canon LBP2900 Tray"),
             WS_OVERLAPPEDWINDOW,
             0,
             0,
@@ -158,7 +174,7 @@ pub fn run_tray_loop(callbacks: TrayCallbacks, running: Arc<AtomicBool>) {
             0,
             None,
             None,
-            hinst,
+            hinstance,
             None,
         ) {
             Ok(h) => h,
@@ -169,31 +185,36 @@ pub fn run_tray_loop(callbacks: TrayCallbacks, running: Arc<AtomicBool>) {
             callbacks: Arc::new(callbacks),
             running: Arc::clone(&running),
         });
-        let ctx_raw = Box::into_raw(ctx);
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, ctx_raw as isize);
+        let ctx_ptr = Box::into_raw(ctx);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, ctx_ptr as isize);
+
+        let hicon = LoadIconW(hinstance, PCWSTR(1 as *const u16))
+            .or_else(|_| LoadIconW(None, IDI_APPLICATION))
+            .unwrap_or_default();
 
         let mut nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,
             uID: 1,
-            uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
             uCallbackMessage: WM_TRAY_CALLBACK,
-            hIcon: app_icon,
+            hIcon: hicon,
             ..Default::default()
         };
-        let tip: Vec<u16> = "Canon LBP2900 (Rust)".encode_utf16().collect();
-        let copy_n = tip.len().min(nid.szTip.len() - 1);
-        nid.szTip[..copy_n].copy_from_slice(&tip[..copy_n]);
+        copy_utf16_into(&mut nid.szTip, "Canon LBP2900 Studio (GPUI)");
         let _ = Shell_NotifyIconW(NIM_ADD, &nid);
 
+        let slot = TRAY_HWND.get_or_init(|| Mutex::new(0));
+        *slot.lock().unwrap() = hwnd.0 as isize;
+
         let mut msg = MSG::default();
-        while running.load(Ordering::Relaxed) && GetMessageW(&mut msg, None, 0, 0).as_bool() {
+        while running.load(Ordering::SeqCst) && GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
 
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-        drop(Box::from_raw(ctx_raw));
+        *slot.lock().unwrap() = 0;
+        let _ = Box::from_raw(ctx_ptr);
     }
 }

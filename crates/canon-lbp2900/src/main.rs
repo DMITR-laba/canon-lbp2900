@@ -1,12 +1,17 @@
 #![windows_subsystem = "windows"]
 
 mod tray;
+mod ui;
+mod win_shell;
 
+use canon_view_logic::ThemeMode;
 use ipp_bridge::{BridgeRuntime, BridgeServerOptions};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use ui::bridge_client::BridgeClient;
+use win_shell::APP_WINDOW_TITLE;
 use windows::core::w;
 
 static WEB_UI_HTML: &str = include_str!("../web/index.html");
@@ -82,100 +87,138 @@ fn main() {
         return;
     }
 
-    // Tray / interactive UI mode
+    // Dedicated lightweight UI-only child invocation (opened from tray when bridge is running in background)
+    if std::env::args().any(|a| a == "--ui-only") {
+        if win_shell::activate_existing_window(APP_WINDOW_TITLE) {
+            return;
+        }
+        let bridge = BridgeClient::new(probe_port);
+        let initial_theme = ThemeMode::from_str_lossy(
+            &capt_core::BridgeConfigStore::new(None).load().ui.theme,
+        );
+        let quit_only = Arc::new(AtomicBool::new(true));
+        ui::run_native_window(bridge, initial_theme, quit_only);
+        return;
+    }
+
+    // Single-instance check for interactive desktop host
     let first_tray = tray::acquire_single_instance_mutex(w!("Local\\CanonLbp2900RustTray"));
     if !first_tray {
         if !args.tray {
-            tray::open_ui_window(probe_port);
+            if !win_shell::activate_existing_window(APP_WINDOW_TITLE) {
+                // Existing instance may be in tray without an open window; spawn a standalone UI
+                let bridge = BridgeClient::new(probe_port);
+                let quit_flag = Arc::new(AtomicBool::new(true));
+                ui::run_native_window(bridge, ThemeMode::Dark, quit_flag);
+            }
         }
         return;
     }
 
-    // If headless Windows service already listens on probe_port (e.g. laptop SYSTEM task),
-    // open UI cleanly without trying to bind duplicate HTTP port if launched normally, OR
-    // in --tray mode wait silently or show tray controlling the local endpoint.
+    let running = Arc::new(AtomicBool::new(true));
+    let quit_flag = Arc::new(AtomicBool::new(false));
+    let mut actual_port = probe_port;
+
     let service_already_up = args.port.is_none() && is_port_listening(probe_port);
-    if service_already_up {
-        if !args.tray {
-            tray::open_ui_window(probe_port);
+    let _server_thread = if !service_already_up {
+        let (port_tx, port_rx) = std::sync::mpsc::channel();
+        let data_dir = args.data_dir.clone();
+        let port_override = args.port;
+        let run_flag = Arc::clone(&running);
+        let handle = std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .expect("tokio runtime");
+            rt.block_on(async move {
+                match BridgeRuntime::start(BridgeServerOptions {
+                    data_dir,
+                    http_port_override: port_override,
+                    bind_loopback_only: false,
+                    enable_discovery: true,
+                    web_ui_html: Some(WEB_UI_HTML),
+                    custom_transport: None,
+                })
+                .await
+                {
+                    Ok(server) => {
+                        let p = server.port;
+                        let _ = port_tx.send(Ok(p));
+                        while run_flag.load(Ordering::SeqCst) {
+                            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                        }
+                        server.trigger_stop();
+                        server.wait_until_stopped().await;
+                    }
+                    Err(e) => {
+                        let _ = port_tx.send(Err(e));
+                    }
+                }
+            });
+        });
+        if let Ok(Ok(p)) = port_rx.recv_timeout(std::time::Duration::from_secs(5)) {
+            actual_port = p;
         }
-        let running = Arc::new(AtomicBool::new(true));
-        let run_exit = Arc::clone(&running);
-        let port_copy = probe_port;
+        Some(handle)
+    } else {
+        None
+    };
+
+    let bridge = BridgeClient::new(actual_port);
+    let open_bridge = Arc::clone(&bridge);
+    let test_bridge = Arc::clone(&bridge);
+    let run_exit = Arc::clone(&running);
+    let quit_exit = Arc::clone(&quit_flag);
+    let run_tray = Arc::clone(&running);
+
+    let spawn_ui = move || {
+        if win_shell::activate_existing_window(APP_WINDOW_TITLE) {
+            return;
+        }
+        let exe = match std::env::current_exe() {
+            Ok(p) => p,
+            Err(_) => return,
+        };
+        let _ = std::process::Command::new(exe)
+            .args(["--ui-only", "--port", &actual_port.to_string()])
+            .spawn();
+    };
+
+    let spawn_ui_cb = spawn_ui.clone();
+    std::thread::spawn(move || {
         tray::run_tray_loop(
             tray::TrayCallbacks {
-                port: probe_port,
+                on_open: Box::new(move || {
+                    let _ = &open_bridge;
+                    spawn_ui_cb();
+                }),
                 on_test_page: Box::new(move || {
+                    let b = Arc::clone(&test_bridge);
                     std::thread::spawn(move || {
-                        let _ = trigger_local_post(port_copy, "/api/testpage");
+                        let _ = b.print_test_page();
+                        tray::show_balloon_toast("Canon LBP2900", "Пробная страница отправлена");
                     });
                 }),
                 on_exit: Box::new(move || {
+                    quit_exit.store(true, Ordering::SeqCst);
                     run_exit.store(false, Ordering::SeqCst);
+                    std::process::exit(0);
                 }),
             },
-            running,
+            run_tray,
         );
+    });
+
+    if args.tray {
+        while running.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
         return;
     }
 
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("tokio runtime");
-
-    let runtime = match rt.block_on(BridgeRuntime::start(BridgeServerOptions {
-        data_dir: args.data_dir,
-        http_port_override: args.port,
-        bind_loopback_only: false,
-        enable_discovery: true,
-        web_ui_html: Some(WEB_UI_HTML),
-        custom_transport: None,
-    })) {
-        Ok(s) => s,
-        Err(_) => {
-            if !args.tray {
-                tray::open_ui_window(probe_port);
-            }
-            return;
-        }
-    };
-
-    let actual_port = runtime.port;
-    let queue = Arc::clone(&runtime.queue);
-    let runtime = Arc::new(runtime);
-    let rt_stop = Arc::clone(&runtime);
-    let running = Arc::new(AtomicBool::new(true));
-    let run_exit = Arc::clone(&running);
-
-    if !args.tray {
-        tray::open_ui_window(actual_port);
-    }
-
-    tray::run_tray_loop(
-        tray::TrayCallbacks {
-            port: actual_port,
-            on_test_page: Box::new(move || {
-                queue.print_test_page();
-            }),
-            on_exit: Box::new(move || {
-                run_exit.store(false, Ordering::SeqCst);
-                rt_stop.trigger_stop();
-            }),
-        },
-        running,
+    let initial_theme = ThemeMode::from_str_lossy(
+        &capt_core::BridgeConfigStore::new(None).load().ui.theme,
     );
-
-    runtime.trigger_stop();
-}
-
-fn trigger_local_post(port: u16, path: &str) -> std::io::Result<()> {
-    use std::io::Write;
-    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
-    let mut stream = TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(800))?;
-    let req = format!(
-        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-    );
-    stream.write_all(req.as_bytes())?;
-    Ok(())
+    ui::run_native_window(bridge, initial_theme, quit_flag);
+    running.store(false, Ordering::SeqCst);
 }

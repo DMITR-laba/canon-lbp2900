@@ -155,6 +155,63 @@ fn pairing_manager_pin_lockout_token_and_wol() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn history_store_and_rotating_log_store_work() {
+    use ipp_bridge::history::{HistoryRecord, HistoryStore};
+    use ipp_bridge::logging::RotatingLogStore;
+
+    let dir = std::env::temp_dir().join(format!("canon_hist_test_{}", uuid::Uuid::new_v4().simple()));
+    let hs = HistoryStore::new(dir.join("print-history.jsonl"));
+    hs.record(HistoryRecord {
+        id: "h1".to_string(),
+        timestamp_utc: HistoryStore::now_utc_iso(),
+        document_name: "doc1.pdf".to_string(),
+        source: "Quick Print".to_string(),
+        pages: 5,
+        toner_percent_delta: 0.25,
+        status: "Completed".to_string(),
+        error_message: None,
+    });
+    hs.record(HistoryRecord {
+        id: "h2".to_string(),
+        timestamp_utc: HistoryStore::now_utc_iso(),
+        document_name: "bad.pdf".to_string(),
+        source: "IPP".to_string(),
+        pages: 2,
+        toner_percent_delta: 0.0,
+        status: "Error".to_string(),
+        error_message: Some("Win32=5".to_string()),
+    });
+
+    let items = hs.list(10);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].document_name, "bad.pdf");
+
+    let daily = hs.daily_counts_30d();
+    assert_eq!(daily.len(), 30);
+    assert_eq!(daily.last().unwrap().1, 5);
+
+    let fc = hs.toner_forecast(1500);
+    assert!(fc.avg_pages_per_day > 0.1);
+    assert!(fc.estimated_days_left.is_some());
+
+    // Reload from disk verifies JSONL persistence
+    let hs2 = HistoryStore::new(dir.join("print-history.jsonl"));
+    assert_eq!(hs2.list(10).len(), 2);
+
+    let ls = RotatingLogStore::with_limits(dir.join("logs"), 1024, 3);
+    for i in 0..30 {
+        ls.info(format!("log entry #{i} padding message to trigger rotation on disk cleanly"));
+    }
+    assert!(dir.join("logs").join("canon-lbp2900.log").exists());
+    assert!(dir.join("logs").join("canon-lbp2900.log.1").exists());
+    let recent = ls.recent(5);
+    assert_eq!(recent.len(), 5);
+    assert!(recent[0].message.contains("#29"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[tokio::test]
 async fn job_queue_trims_old_buffers_and_persists_toner() {
     let dir = std::env::temp_dir().join(format!("canon_jq_test_{}", uuid::Uuid::new_v4().simple()));

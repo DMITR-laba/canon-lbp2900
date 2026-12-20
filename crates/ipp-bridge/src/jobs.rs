@@ -1,3 +1,5 @@
+use crate::history::{HistoryRecord, HistoryStore};
+use crate::logging::RotatingLogStore;
 use capt_core::{
     BridgeConfigStore, BridgeRole, CaptProgressEvent, Lbp2900Engine, PrintPageData, PrintPreset,
     PrintProfile, PrinterHealthState, PrinterTransport, RasterProcessor,
@@ -133,6 +135,8 @@ pub struct JobQueueManager {
     config_store: Arc<BridgeConfigStore>,
     engine: Arc<Lbp2900Engine>,
     state: Mutex<QueueState>,
+    history_store: Mutex<Option<Arc<HistoryStore>>>,
+    log_store: Mutex<Option<Arc<RotatingLogStore>>>,
     next_job_id: AtomicI32,
     worker_notify: Notify,
     shutdown: AtomicBool,
@@ -162,6 +166,8 @@ impl JobQueueManager {
                 pending_ids: VecDeque::new(),
                 duplex_tx: None,
             }),
+            history_store: Mutex::new(None),
+            log_store: Mutex::new(None),
             next_job_id: AtomicI32::new(1),
             worker_notify: Notify::new(),
             shutdown: AtomicBool::new(false),
@@ -174,6 +180,15 @@ impl JobQueueManager {
         tokio::spawn(async move { p.status_poll_loop().await; });
 
         mgr
+    }
+
+    pub fn attach_stores(&self, history: Arc<HistoryStore>, logs: Arc<RotatingLogStore>) {
+        *self.history_store.lock().unwrap() = Some(history);
+        *self.log_store.lock().unwrap() = Some(logs);
+    }
+
+    pub fn remaining_toner_pages_estimate(&self) -> i32 {
+        self.state.lock().unwrap().toner_remaining_pages
     }
 
     pub fn shutdown(&self) {
@@ -583,21 +598,43 @@ impl JobQueueManager {
                 match res {
                     Ok(()) => {
                         self.record_toner_consumption(&pages);
-                        let mut s = self.state.lock().unwrap();
-                        let today = Local::now().date_naive();
-                        if s.today_date != today {
-                            s.today_date = today;
-                            s.pages_printed_today = 0;
+                        let (doc_name, src_host, total) = {
+                            let mut s = self.state.lock().unwrap();
+                            let today = Local::now().date_naive();
+                            if s.today_date != today {
+                                s.today_date = today;
+                                s.pages_printed_today = 0;
+                            }
+                            let total = pages.len() as i32;
+                            s.pages_printed_today += total;
+                            s.pages_printed_session += total;
+                            let mut doc_name = format!("Job #{job_id}");
+                            let mut src_host = "Local".to_string();
+                            if let Some(job) = s.jobs.get_mut(&job_id) {
+                                doc_name = job.name.clone();
+                                src_host = job.source_host.clone().unwrap_or_else(|| "Local".to_string());
+                                job.progress_percent = 100;
+                                job.message = "Печать завершена".to_string();
+                                job.status = PrintJobStatus::Completed;
+                            }
+                            Self::trim_old_page_buffers_locked(&mut s);
+                            (doc_name, src_host, total)
+                        };
+                        if let Some(hs) = self.history_store.lock().unwrap().as_ref() {
+                            hs.record(HistoryRecord {
+                                id: format!("job-{job_id}-{}", chrono::Utc::now().timestamp()),
+                                timestamp_utc: HistoryStore::now_utc_iso(),
+                                document_name: doc_name.clone(),
+                                source: src_host,
+                                pages: total.max(0) as u32,
+                                toner_percent_delta: ((total as f64) * 0.05 * 100.0).round() / 100.0,
+                                status: "Completed".to_string(),
+                                error_message: None,
+                            });
                         }
-                        let total = pages.len() as i32;
-                        s.pages_printed_today += total;
-                        s.pages_printed_session += total;
-                        if let Some(job) = s.jobs.get_mut(&job_id) {
-                            job.progress_percent = 100;
-                            job.message = "Печать завершена".to_string();
-                            job.status = PrintJobStatus::Completed;
+                        if let Some(ls) = self.log_store.lock().unwrap().as_ref() {
+                            ls.info(format!("Job #{job_id} completed: {doc_name} ({total} pages)"));
                         }
-                        Self::trim_old_page_buffers_locked(&mut s);
                     }
                     Err(e) if cancelled.load(Ordering::Relaxed) || e.contains("отменена") => {
                         let mut s = self.state.lock().unwrap();
@@ -607,17 +644,44 @@ impl JobQueueManager {
                             job.pages.clear();
                         }
                         Self::trim_old_page_buffers_locked(&mut s);
+                        if let Some(ls) = self.log_store.lock().unwrap().as_ref() {
+                            ls.warn(format!("Job #{job_id} cancelled"));
+                        }
                     }
                     Err(e) => {
-                        let mut s = self.state.lock().unwrap();
-                        s.health = PrinterHealthState::Error;
-                        s.status_message = e.clone();
-                        if let Some(job) = s.jobs.get_mut(&job_id) {
-                            job.status = PrintJobStatus::Error;
-                            job.message = e;
-                            job.pages.clear();
+                        let (doc_name, src_host, total) = {
+                            let mut s = self.state.lock().unwrap();
+                            s.health = PrinterHealthState::Error;
+                            s.status_message = e.clone();
+                            let mut doc_name = format!("Job #{job_id}");
+                            let mut src_host = "Local".to_string();
+                            let mut total = pages.len() as u32;
+                            if let Some(job) = s.jobs.get_mut(&job_id) {
+                                doc_name = job.name.clone();
+                                src_host = job.source_host.clone().unwrap_or_else(|| "Local".to_string());
+                                total = job.total_pages.max(0) as u32;
+                                job.status = PrintJobStatus::Error;
+                                job.message = e.clone();
+                                job.pages.clear();
+                            }
+                            Self::trim_old_page_buffers_locked(&mut s);
+                            (doc_name, src_host, total)
+                        };
+                        if let Some(hs) = self.history_store.lock().unwrap().as_ref() {
+                            hs.record(HistoryRecord {
+                                id: format!("job-{job_id}-{}", chrono::Utc::now().timestamp()),
+                                timestamp_utc: HistoryStore::now_utc_iso(),
+                                document_name: doc_name.clone(),
+                                source: src_host,
+                                pages: total,
+                                toner_percent_delta: 0.0,
+                                status: "Error".to_string(),
+                                error_message: Some(e.clone()),
+                            });
                         }
-                        Self::trim_old_page_buffers_locked(&mut s);
+                        if let Some(ls) = self.log_store.lock().unwrap().as_ref() {
+                            ls.error(format!("Job #{job_id} failed ({doc_name}): {e}"));
+                        }
                     }
                 }
             }

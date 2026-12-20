@@ -1,8 +1,10 @@
+use crate::history::{DailyCount, HistoryStore};
 use crate::ipp::{
     build_empty_ok_response, build_get_printer_attributes_response, build_job_response, ipp_op,
     parse_ipp_request,
 };
 use crate::jobs::JobQueueManager;
+use crate::logging::RotatingLogStore;
 use crate::network::{
     build_server_base_url, discover_servers_udp, get_host_network_snapshot, OfflineSpoolStore,
     PairingManager, RemotePrintRelayService,
@@ -44,6 +46,8 @@ pub struct AppState {
     pub pairing: Arc<PairingManager>,
     pub queue: Arc<JobQueueManager>,
     pub relay: Arc<RemotePrintRelayService>,
+    pub history_store: Arc<HistoryStore>,
+    pub log_store: Arc<RotatingLogStore>,
     pub http_client: reqwest::Client,
     pub port: u16,
     pub require_bearer_on_loopback_for_testing: bool,
@@ -88,6 +92,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/update/config", get(get_update_config).post(post_update_config))
         .route("/api/update/check", get(get_update_check))
         .route("/api/update/apply", post(post_update_apply))
+        .route("/api/history", get(get_history))
+        .route("/api/logs", get(get_logs))
+        .route("/api/ui/prefs", get(get_ui_prefs).post(post_ui_prefs))
         .route("/api/remote/jobs", post(post_remote_jobs))
         .route("/api/remote/batch", post(post_remote_batch))
         .layer(middleware::from_fn_with_state(Arc::clone(&state), wifi_auth_middleware))
@@ -154,6 +161,9 @@ fn is_local_only_endpoint(path: &str, method: &Method) -> bool {
                 | "/api/update/config"
                 | "/api/update/check"
                 | "/api/update/apply"
+                | "/api/history"
+                | "/api/logs"
+                | "/api/ui/prefs"
         )
 }
 
@@ -2759,4 +2769,75 @@ async fn post_update_apply(State(state): State<Arc<AppState>>) -> impl IntoRespo
         "restarting": true
     }))
     .into_response()
+}
+
+async fn get_history(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let records = state.history_store.list(200);
+    let daily30d: Vec<DailyCount> = state
+        .history_store
+        .daily_counts_30d()
+        .into_iter()
+        .map(|(date, pages)| DailyCount { date, pages })
+        .collect();
+    let remaining_pages = state.queue.remaining_toner_pages_estimate().max(0) as u32;
+    let forecast = state.history_store.toner_forecast(remaining_pages);
+    Json(serde_json::json!({
+        "records": records,
+        "daily30d": daily30d,
+        "forecast": forecast,
+    }))
+}
+
+async fn get_logs(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let entries = state.log_store.recent(250);
+    Json(serde_json::json!({
+        "entries": entries,
+        "logFile": state.log_store.log_path().to_string_lossy(),
+    }))
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct UiPrefsPostRequest {
+    theme: Option<String>,
+    toast_enabled: Option<bool>,
+    taskbar_progress: Option<bool>,
+    window: Option<capt_core::WindowStateConfig>,
+}
+
+async fn get_ui_prefs(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let cfg = state.config_store.load();
+    Json(serde_json::json!({
+        "ui": cfg.ui,
+        "window": cfg.window,
+    }))
+}
+
+async fn post_ui_prefs(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<UiPrefsPostRequest>,
+) -> impl IntoResponse {
+    let updated = state.config_store.update(|cfg| {
+        if let Some(ref th) = req.theme {
+            cfg.ui.theme = if th.eq_ignore_ascii_case("light") {
+                "light".to_string()
+            } else {
+                "dark".to_string()
+            };
+        }
+        if let Some(v) = req.toast_enabled {
+            cfg.ui.toast_enabled = v;
+        }
+        if let Some(v) = req.taskbar_progress {
+            cfg.ui.taskbar_progress = v;
+        }
+        if let Some(w) = req.window {
+            cfg.window = w;
+        }
+    });
+    Json(serde_json::json!({
+        "saved": true,
+        "ui": updated.ui,
+        "window": updated.window,
+    }))
 }

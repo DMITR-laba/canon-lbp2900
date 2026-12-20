@@ -4,11 +4,12 @@ members = [
     "crates/capt-core",
     "crates/usb-transport",
     "crates/ipp-bridge",
+    "crates/canon-view-logic",
     "crates/canon-lbp2900",
 ]
 
 [workspace.package]
-version = "2.0.0"
+version = "3.0.0"
 edition = "2021"
 
 [profile.release]
@@ -17,3 +18,10 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+strip = false
+debug = "line-tables-only"
