@@ -49,9 +49,10 @@ public class MainActivity extends Activity {
     private static final String KEY_MAC = "mac";
     private static final String KEY_TS_HOST = "ts_host";
     private static final int REQ_PICK_FILE = 1001;
+    private static final int REQ_INSTALL_PACKAGES = 1002;
     private static final int UDP_DISCOVERY_PORT = 16311;
-    private static final int LOCAL_VERSION_CODE = 3;
-    private static final String LOCAL_VERSION_NAME = "3.2.0";
+    private static final int LOCAL_VERSION_CODE = 4;
+    private static final String LOCAL_VERSION_NAME = "3.2.1";
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -84,6 +85,9 @@ public class MainActivity extends Activity {
     private boolean waitingDuplex = false;
     private boolean updateAvailable = false;
     private String latestAndroidVersionName = "";
+    private String latestApkSha256 = "";
+    private volatile boolean pendingInstallAfterPermission = false;
+    private volatile boolean updateDownloading = false;
     private JSONArray cachedJobs = new JSONArray();
     private JSONArray cachedHistory = new JSONArray();
     private JSONArray cachedDaily30d = new JSONArray();
@@ -154,6 +158,14 @@ public class MainActivity extends Activity {
         super.onResume();
         mainHandler.removeCallbacks(pollRunnable);
         mainHandler.postDelayed(pollRunnable, 1200);
+        if (pendingInstallAfterPermission) {
+            pendingInstallAfterPermission = false;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                launchApkInstaller();
+            } else {
+                postUpdateProgress(0, "Разрешение на установку не выдано", false);
+            }
+        }
     }
 
     @Override
@@ -327,11 +339,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void downloadApkUpdate() {
-            String target = !remoteUrl.trim().isEmpty()
-                    ? buildBaseUrl(remoteUrl, serverPort)
-                    : buildBaseUrl(serverHost, serverPort);
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(target + "/download/android.apk"));
-            startActivity(i);
+            MainActivity.this.startInAppApkUpdate();
         }
     }
 
@@ -681,6 +689,7 @@ public class MainActivity extends Activity {
                     boolean apkOk = ver.optBoolean("apkAvailable", false);
                     updateAvailable = apkOk && srvCode > LOCAL_VERSION_CODE;
                     latestAndroidVersionName = ver.optString("androidVersionName", "");
+                    latestApkSha256 = ver.optString("apkSha256", "");
                 } catch (Exception ignored) {}
 
                 JSONArray normJobs = new JSONArray();
@@ -875,6 +884,127 @@ public class MainActivity extends Activity {
                 log("Ошибка отмены: " + ex.getMessage());
             }
         });
+    }
+
+    private void postUpdateProgress(int percent, String statusText, boolean busy) {
+        mainHandler.post(() -> {
+            if (!webReady || webView == null) return;
+            try {
+                JSONObject o = new JSONObject();
+                o.put("percent", Math.max(0, Math.min(100, percent)));
+                o.put("text", statusText);
+                o.put("busy", busy);
+                webView.evaluateJavascript("window.renderUpdateProgress && window.renderUpdateProgress(" + o.toString() + ")", null);
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void startInAppApkUpdate() {
+        if (updateDownloading) return;
+        updateDownloading = true;
+        postUpdateProgress(2, "Подключение к серверу...", true);
+        executor.execute(() -> {
+            try {
+                String primary = (serverHost != null && !serverHost.trim().isEmpty()) ? serverHost.trim() : "";
+                String fallback = (remoteUrl != null && !remoteUrl.trim().isEmpty()) ? remoteUrl.trim() : "";
+                java.io.File outDir = new java.io.File(getCacheDir(), ApkFileProvider.UPDATE_DIR);
+                if (!outDir.exists()) outDir.mkdirs();
+                java.io.File outFile = new java.io.File(outDir, ApkFileProvider.UPDATE_FILE);
+
+                HttpURLConnection conn;
+                if (!primary.isEmpty()) {
+                    try {
+                        conn = openConnection(buildBaseUrl(primary, serverPort) + "/download/android.apk");
+                        conn.setRequestMethod("GET");
+                        if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                            conn.disconnect();
+                            throw new java.io.IOException("HTTP " + conn.getResponseCode());
+                        }
+                    } catch (java.io.IOException e) {
+                        if (!fallback.isEmpty() && !fallback.equalsIgnoreCase(primary)) {
+                            conn = openConnection(buildBaseUrl(fallback, serverPort) + "/download/android.apk");
+                            conn.setRequestMethod("GET");
+                        } else {
+                            throw e;
+                        }
+                    }
+                } else {
+                    conn = openConnection(buildBaseUrl(fallback, serverPort) + "/download/android.apk");
+                    conn.setRequestMethod("GET");
+                }
+
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    conn.disconnect();
+                    throw new IllegalStateException("HTTP " + code);
+                }
+                int totalLen = conn.getContentLength();
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                try (InputStream is = conn.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                    byte[] buf = new byte[8192];
+                    long readTotal = 0;
+                    int r;
+                    int lastPct = 2;
+                    while ((r = is.read(buf)) != -1) {
+                        fos.write(buf, 0, r);
+                        md.update(buf, 0, r);
+                        readTotal += r;
+                        if (totalLen > 0) {
+                            int pct = (int) Math.min(95, (readTotal * 95L) / totalLen);
+                            if (pct >= lastPct + 3) {
+                                lastPct = pct;
+                                postUpdateProgress(pct, "Скачивание APK: " + pct + "%", true);
+                            }
+                        }
+                    }
+                }
+                conn.disconnect();
+
+                if (outFile.length() < 4096) {
+                    throw new IllegalStateException("Скачанный APK повреждён");
+                }
+
+                if (latestApkSha256 != null && !latestApkSha256.trim().isEmpty()) {
+                    postUpdateProgress(97, "Проверка SHA-256...", true);
+                    byte[] digest = md.digest();
+                    StringBuilder hex = new StringBuilder();
+                    for (byte b : digest) hex.append(String.format("%02x", b));
+                    if (!hex.toString().equalsIgnoreCase(latestApkSha256.trim())) {
+                        outFile.delete();
+                        throw new IllegalStateException("Не совпала контрольная сумма SHA-256");
+                    }
+                }
+
+                postUpdateProgress(100, "Готово — открываем установщик Android...", false);
+                mainHandler.post(this::launchApkInstaller);
+            } catch (Exception ex) {
+                postUpdateProgress(0, "Ошибка: " + ex.getMessage(), false);
+                toast("Ошибка скачивания обновления");
+            } finally {
+                updateDownloading = false;
+            }
+        });
+    }
+
+    private void launchApkInstaller() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                pendingInstallAfterPermission = true;
+                toast("Разрешите установку обновлений для Canon LBP2900");
+                Intent perm = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivityForResult(perm, REQ_INSTALL_PACKAGES);
+                return;
+            }
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(ApkFileProvider.UPDATE_URI, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+        } catch (Exception ex) {
+            postUpdateProgress(0, "Не удалось открыть установщик: " + ex.getMessage(), false);
+            toast("Откройте скачанный APK вручную");
+        }
     }
 
     private void sendWol() {

@@ -2427,8 +2427,8 @@ fn format_page_ranges(ranges: &[(i32, i32)]) -> String {
 }
 
 pub const CURRENT_APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const CURRENT_ANDROID_VERSION_CODE: u32 = 3;
-pub const CURRENT_ANDROID_VERSION_NAME: &str = "3.2.0";
+pub const CURRENT_ANDROID_VERSION_CODE: u32 = 4;
+pub const CURRENT_ANDROID_VERSION_NAME: &str = "3.2.1";
 pub const DEFAULT_GITHUB_REPO: &str = capt_core::DEFAULT_GITHUB_REPO;
 
 pub fn effective_github_repo(cfg: &capt_core::BridgeConfig) -> String {
@@ -2441,11 +2441,25 @@ pub fn effective_github_repo(cfg: &capt_core::BridgeConfig) -> String {
 }
 
 async fn get_app_version() -> impl IntoResponse {
+    let (apk_available, apk_size, apk_sha256) = match find_android_apk_path() {
+        Some(path) => match tokio::fs::read(&path).await {
+            Ok(bytes) => {
+                let mut h = Sha256::new();
+                h.update(&bytes);
+                let sha = format!("{:x}", h.finalize());
+                (true, bytes.len() as u64, Some(sha))
+            }
+            Err(_) => (false, 0, None),
+        },
+        None => (false, 0, None),
+    };
     Json(serde_json::json!({
         "appVersion": CURRENT_APP_VERSION,
         "androidVersionCode": CURRENT_ANDROID_VERSION_CODE,
         "androidVersionName": CURRENT_ANDROID_VERSION_NAME,
-        "apkAvailable": find_android_apk_path().is_some(),
+        "apkAvailable": apk_available,
+        "apkSize": apk_size,
+        "apkSha256": apk_sha256,
         "apkDownloadPath": "/download/android.apk"
     }))
 }

@@ -812,7 +812,11 @@
         <span id="updateVerTag" class="mono" style="font-size:10.5px;color:var(--accent-soft);font-weight:700;"></span>
       </div>
       <div id="updateDesc" class="banner-d">На сервере доступна новая версия Canon LBP2900 Mobile.</div>
-      <button class="btn btn-primary btn-sm" style="width:100%;" onclick="Native.downloadApkUpdate()">Скачать и установить APK</button>
+      <div id="updateProgWrap" style="display:none;">
+        <div class="progress-bar" style="height:6px;margin-top:2px;"><div id="updateProgFill" class="progress-fill accent" style="width:0%;"></div></div>
+        <div id="updateProgText" class="mono" style="font-size:10px;color:var(--text-sec);margin-top:4px;">Подготовка...</div>
+      </div>
+      <button id="btnUpdateNow" class="btn btn-primary btn-sm" style="width:100%;" onclick="Native.downloadApkUpdate()">Обновить прямо в приложении</button>
     </div>
 
     <div id="duplexBanner" class="banner warn">
@@ -1420,6 +1424,21 @@
         tb.textContent = 'Тонер: ~' + Number(res.tonerEstimatePercent).toFixed(2) + '%';
       }
       lbl.textContent = (res.fileName || 'Документ') + ' · ' + ui.page + '/' + ui.totalPages;
+    };
+
+    window.renderUpdateProgress = function(p) {
+      if (!p) return;
+      const wrap = document.getElementById('updateProgWrap');
+      const fill = document.getElementById('updateProgFill');
+      const txt = document.getElementById('updateProgText');
+      const btn = document.getElementById('btnUpdateNow');
+      if (wrap) wrap.style.display = 'block';
+      if (fill) fill.style.width = Math.max(0, Math.min(100, p.percent || 0)) + '%';
+      if (txt) txt.textContent = p.text || '';
+      if (btn) {
+        btn.disabled = !!p.busy;
+        btn.textContent = p.busy ? 'Скачивание...' : 'Обновить прямо в приложении';
+      }
     };
 
     window.renderState = function(st) {
