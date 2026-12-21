@@ -50,8 +50,8 @@ public class MainActivity extends Activity {
     private static final String KEY_TS_HOST = "ts_host";
     private static final int REQ_PICK_FILE = 1001;
     private static final int UDP_DISCOVERY_PORT = 16311;
-    private static final int LOCAL_VERSION_CODE = 2;
-    private static final String LOCAL_VERSION_NAME = "2.0.1";
+    private static final int LOCAL_VERSION_CODE = 3;
+    private static final String LOCAL_VERSION_NAME = "3.2.0";
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -85,6 +85,9 @@ public class MainActivity extends Activity {
     private boolean updateAvailable = false;
     private String latestAndroidVersionName = "";
     private JSONArray cachedJobs = new JSONArray();
+    private JSONArray cachedHistory = new JSONArray();
+    private JSONArray cachedDaily30d = new JSONArray();
+    private Integer estimatedDaysLeft = null;
     private String lastLog = "Готово к работе.";
 
     private final Runnable pollRunnable = new Runnable() {
@@ -110,7 +113,7 @@ public class MainActivity extends Activity {
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setBackgroundColor(Color.parseColor("#EEF2F7"));
+        container.setBackgroundColor(Color.parseColor("#16171B"));
         container.setFitsSystemWindows(true);
 
         webView = new WebView(this);
@@ -220,6 +223,9 @@ public class MainActivity extends Activity {
                 st.put("selectedFileName", pendingFileName);
                 st.put("selectedFileMeta", pendingFileMeta);
                 st.put("jobs", cachedJobs);
+                st.put("history", cachedHistory);
+                st.put("daily30d", cachedDaily30d);
+                if (estimatedDaysLeft != null) st.put("estimatedDaysLeft", estimatedDaysLeft);
                 st.put("log", lastLog);
                 st.put("hostUpdated", hostUpdated);
                 st.put("remoteUpdated", remoteUpdated);
@@ -277,7 +283,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void uploadAndPrint(int copies, String ranges, int presetIdx, boolean duplex, boolean tonerSave) {
-            MainActivity.this.uploadAndPrint(copies, ranges, presetIdx, duplex, tonerSave);
+            MainActivity.this.uploadAndPrint(copies, ranges, presetIdx, duplex, tonerSave, 135, 1);
+        }
+
+        @JavascriptInterface
+        public void uploadAndPrintV2(int copies, String ranges, int presetIdx, boolean duplex, boolean tonerSave, int threshold, int nUp) {
+            MainActivity.this.uploadAndPrint(copies, ranges, presetIdx, duplex, tonerSave, threshold, nUp);
+        }
+
+        @JavascriptInterface
+        public void requestCaptPreview(int page, int threshold, boolean gridBoost, int presetIdx) {
+            MainActivity.this.requestCaptPreview(page, threshold, gridBoost, presetIdx);
         }
 
         @JavascriptInterface
@@ -396,6 +412,9 @@ public class MainActivity extends Activity {
                 pendingFileMeta = Math.max(1, bytes.length / 1024) + " КБ · " + mime;
                 lastLog = "Выбран файл: " + name;
                 pushState("print", false, false, null);
+                if (isPaired()) {
+                    requestCaptPreview(1, 135, false, 0);
+                }
             } catch (Exception ex) {
                 log("Ошибка чтения файла: " + ex.getMessage());
             }
@@ -641,6 +660,21 @@ public class MainActivity extends Activity {
                 }
 
                 try {
+                    String histStr = httpJson("GET", "/api/history", null, true);
+                    JSONObject hist = new JSONObject(histStr);
+                    JSONArray recs = hist.optJSONArray("records");
+                    if (recs != null) cachedHistory = recs;
+                    JSONArray daily = hist.optJSONArray("daily30d");
+                    if (daily != null) cachedDaily30d = daily;
+                    JSONObject fc = hist.optJSONObject("forecast");
+                    if (fc != null && !fc.isNull("estimatedDaysLeft")) {
+                        estimatedDaysLeft = fc.optInt("estimatedDaysLeft");
+                    } else {
+                        estimatedDaysLeft = null;
+                    }
+                } catch (Exception ignored) {}
+
+                try {
                     String verStr = httpJson("GET", "/api/app/version", null, false);
                     JSONObject ver = new JSONObject(verStr);
                     int srvCode = ver.optInt("androidVersionCode", LOCAL_VERSION_CODE);
@@ -675,7 +709,45 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void uploadAndPrint(int copies, String pageRanges, int presetIdx, boolean duplex, boolean tonerSave) {
+    private void requestCaptPreview(int page, int threshold, boolean gridBoost, int presetIdx) {
+        if (!isPaired() || pendingFileBytes == null || pendingFileBytes.length == 0) return;
+        final byte[] data = pendingFileBytes;
+        final String fileName = pendingFileName;
+        executor.execute(() -> {
+            try {
+                String b64 = android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP);
+                JSONObject body = new JSONObject();
+                body.put("fileName", fileName);
+                body.put("fileBytes", b64);
+                body.put("page", Math.max(1, page));
+                body.put("threshold", Math.max(40, Math.min(235, threshold)));
+                body.put("gridBoost", gridBoost);
+                body.put("preset", presetIdx);
+                String resp = httpJson("POST", "/api/preview-capt", body.toString(), true);
+                JSONObject out = new JSONObject(resp);
+                out.put("fileName", fileName);
+                final String jsArg = out.toString();
+                mainHandler.post(() -> {
+                    if (webReady && webView != null) {
+                        webView.evaluateJavascript("window.renderPreview(" + jsArg + ")", null);
+                    }
+                });
+            } catch (Exception ex) {
+                try {
+                    JSONObject err = new JSONObject();
+                    err.put("error", "Предпросмотр недоступен: " + ex.getMessage());
+                    final String jsArg = err.toString();
+                    mainHandler.post(() -> {
+                        if (webReady && webView != null) {
+                            webView.evaluateJavascript("window.renderPreview(" + jsArg + ")", null);
+                        }
+                    });
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private void uploadAndPrint(int copies, String pageRanges, int presetIdx, boolean duplex, boolean tonerSave, int threshold, int nUp) {
         if (!isPaired()) {
             toast("Сначала подключитесь к серверу на вкладке Сеть");
             pushState("net", false, false, null);
@@ -704,6 +776,8 @@ public class MainActivity extends Activity {
                     prof.put("preset", presetIdx);
                     prof.put("manualDuplex", duplex);
                     prof.put("tonerSave", tonerSave);
+                    prof.put("threshold", Math.max(40, Math.min(235, threshold)));
+                    prof.put("nUp", (nUp == 2 || nUp == 4) ? nUp : 1);
                     meta.put("profile", prof);
                 }
 

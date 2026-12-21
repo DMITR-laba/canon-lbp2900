@@ -1,45 +1,110 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Canon LBP2900 Mobile</title>
+  <title>Canon LBP2900 Mobile Studio</title>
   <style>
-    :root {
-      color-scheme: light;
-      --bg: #eef2f7;
-      --card: #ffffff;
-      --subtle: #f5f7fb;
-      --border: rgba(15, 23, 42, 0.08);
-      --border-strong: rgba(15, 23, 42, 0.14);
-      --text: #0f172a;
-      --muted: #64748b;
-      --accent: #2563eb;
-      --accent-soft: rgba(37, 99, 235, 0.11);
-      --ok: #15803d;
-      --ok-soft: rgba(22, 163, 74, 0.12);
-      --warn: #b45309;
-      --warn-soft: rgba(217, 119, 6, 0.14);
-      --bad: #b91c1c;
-      --bad-soft: rgba(220, 38, 38, 0.12);
-      --shadow-sm: 0 2px 12px rgba(15, 23, 42, 0.05);
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #16171b;
+      --topbar: rgba(22,23,27,0.90);
+      --nav: rgba(20,21,25,0.96);
+      --card: #1e2026;
+      --card-hover: #24272f;
+      --subtle: #252830;
+      --input: #14161b;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.14);
+      --text: #f3f3f5;
+      --text-sec: #a2a7b2;
+      --text-muted: #707684;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: #60a5fa;
+      --accent-bg: rgba(59,130,246,0.16);
+      --ok: #22c55e;
+      --ok-bg: rgba(34,197,94,0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245,158,11,0.14);
+      --err: #ef4444;
+      --err-bg: rgba(239,68,68,0.14);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167,139,250,0.14);
+      --bar-track: rgba(255,255,255,0.08);
+      --switch-off: #3a3f4b;
+      --modal-bg: #1c1e24;
+      --modal-scrim: rgba(0,0,0,0.68);
+      --toast-bg: #2a2e38;
+      --toast-text: #f8fafc;
+      --canvas-bg: #111317;
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f4f6fa;
+      --topbar: rgba(244,246,250,0.92);
+      --nav: rgba(255,255,255,0.96);
+      --card: #ffffff;
+      --card-hover: #f8fafc;
+      --subtle: #eef1f6;
+      --input: #f8fafc;
+      --border: rgba(15,23,42,0.08);
+      --border-strong: rgba(15,23,42,0.14);
+      --text: #18181b;
+      --text-sec: #525866;
+      --text-muted: #788192;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #1d4ed8;
+      --accent-bg: rgba(37,99,235,0.10);
+      --ok: #16a34a;
+      --ok-bg: rgba(22,163,74,0.12);
+      --warn: #d97706;
+      --warn-bg: rgba(217,119,6,0.12);
+      --err: #dc2626;
+      --err-bg: rgba(220,38,38,0.10);
+      --purple: #7c3aed;
+      --purple-bg: rgba(124,58,237,0.10);
+      --bar-track: rgba(15,23,42,0.09);
+      --switch-off: #cbd5e1;
+      --modal-bg: #ffffff;
+      --modal-scrim: rgba(15,23,42,0.48);
+      --toast-bg: #18181b;
+      --toast-text: #ffffff;
+      --canvas-bg: #e5e9f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
       min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      background: linear-gradient(180deg, #f3f6fb 0%, #eaedf4 100%);
+      font-family: "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, sans-serif;
+      background: var(--bg);
       color: var(--text);
+      font-size: 13px;
       -webkit-font-smoothing: antialiased;
       overscroll-behavior-y: contain;
+      overflow-x: hidden;
     }
 
-    svg.ic { width: 18px; height: 18px; flex-shrink: 0; display: block; }
-    svg.ic-sm { width: 15px; height: 15px; }
+    .mono {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .ic {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 auto;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: block;
+    }
+    .ic-sm { width: 14px; height: 14px; }
 
+    /* Sticky Topbar */
     .topbar {
       position: sticky;
       top: 0;
@@ -47,259 +112,529 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 16px;
-      background: rgba(243, 246, 251, 0.9);
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--topbar);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .brand-mark {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
-      background: linear-gradient(145deg, #1e293b, #0f172a);
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+      color: #fff;
       display: grid;
       place-items: center;
+      font-weight: 800;
+      font-size: 16px;
       flex-shrink: 0;
-      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18);
     }
-    .brand-name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; }
+    .brand-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
+      gap: 5px;
+      padding: 4px 9px;
       border-radius: 999px;
-      font-size: 11.5px;
+      font-size: 10.5px;
       font-weight: 700;
-      flex-shrink: 0;
+      white-space: nowrap;
     }
-    .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-    .pill.ok { background: var(--ok-soft); color: var(--ok); }
-    .pill.warn { background: var(--warn-soft); color: var(--warn); }
-    .pill.bad { background: var(--bad-soft); color: var(--bad); }
+    .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill.purple { background: var(--purple-bg); color: var(--purple); }
+    .pill.err { background: var(--err-bg); color: var(--err); }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text-sec);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
 
     .main {
-      padding: 14px 14px 92px;
-      max-width: 560px;
+      padding: 12px 12px 86px;
+      max-width: 540px;
       margin: 0 auto;
     }
 
     .tab-pane { display: none; }
-    .tab-pane.active { display: block; animation: fadeIn 0.16s ease; }
+    .tab-pane.active { display: block; animation: fadeIn 0.15s ease; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    .banner {
+      display: none;
+      border-radius: 14px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+      border: 1px solid;
+      gap: 8px;
+      flex-direction: column;
+    }
+    .banner.show { display: flex; }
+    .banner.info { background: var(--accent-bg); border-color: rgba(59,130,246,0.34); }
+    .banner.warn { background: var(--warn-bg); border-color: rgba(245,158,11,0.38); }
+    .banner-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .banner-t { font-size: 12.5px; font-weight: 700; }
+    .banner-d { font-size: 11.5px; color: var(--text-sec); line-height: 1.4; }
 
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 16px;
-      margin-bottom: 12px;
-      box-shadow: var(--shadow-sm);
+      border-radius: 16px;
+      padding: 13px;
+      margin-bottom: 10px;
     }
     .card-hd {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
-    .card-title-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .card-ic {
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      background: var(--subtle);
-      border: 1px solid var(--border);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-    .card-title { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
-    .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .card-title { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; }
+    .card-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
-    .hero-box {
+    .hero-row {
       display: flex;
       align-items: center;
-      gap: 13px;
-      padding: 13px;
-      border-radius: 15px;
+      gap: 12px;
+      padding: 11px;
+      border-radius: 13px;
       background: var(--subtle);
       border: 1px solid var(--border);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .hero-art {
-      width: 52px;
+      width: 56px;
       height: 46px;
-      border-radius: 12px;
-      background: #fff;
+      border-radius: 11px;
+      background: var(--input);
       border: 1px solid var(--border-strong);
       display: grid;
       place-items: center;
       flex-shrink: 0;
     }
-    .hero-msg { font-size: 15px; font-weight: 700; }
-    .hero-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
-
-    .kpi-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
+    .hero-title { font-size: 14px; font-weight: 700; line-height: 1.2; }
+    .hero-route {
+      font-size: 10.5px;
+      color: var(--text-sec);
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
     }
+    .route-chip {
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--accent-bg);
+      color: var(--accent-soft);
+    }
+    .route-chip.ok { background: var(--ok-bg); color: var(--ok); }
+    .route-chip.purple { background: var(--purple-bg); color: var(--purple); }
+    .route-chip.err { background: var(--err-bg); color: var(--err); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
     .kpi {
       background: var(--subtle);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 11px;
+      border-radius: 12px;
+      padding: 9px;
+      min-width: 0;
     }
-    .kpi-k { font-size: 11px; color: var(--muted); }
-    .kpi-v { font-size: 14.5px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-k { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; line-height: 1.2; }
+    .kpi-sub { font-size: 10px; color: var(--text-sec); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .progress-bar {
+      height: 5px;
+      border-radius: 99px;
+      background: var(--bar-track);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill { height: 100%; border-radius: 99px; background: var(--ok); transition: width 0.25s; }
+    .progress-fill.accent { background: var(--accent); }
 
-    .btn-grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      padding: 11px 14px;
-      border-radius: 13px;
+      gap: 6px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
       border: 1px solid var(--border-strong);
       background: var(--subtle);
       color: var(--text);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      width: 100%;
     }
     .btn:active { transform: scale(0.98); }
     .btn-primary {
-      background: linear-gradient(180deg, #2b6ef5 0%, #2563eb 100%);
-      border-color: #1d4ed8;
+      background: var(--accent);
+      border-color: var(--accent);
       color: #fff;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      box-shadow: 0 4px 12px rgba(59,130,246,0.28);
     }
-    .btn-sm { padding: 8px 11px; font-size: 12px; border-radius: 10px; width: auto; }
+    .btn-sm { padding: 6px 10px; font-size: 11px; border-radius: 9px; width: auto; }
+    .btn-lg { padding: 12px 14px; font-size: 13.5px; font-weight: 700; border-radius: 12px; }
 
-    .banner {
-      display: none;
-      border-radius: 18px;
-      padding: 14px 15px;
-      margin-bottom: 12px;
-      border: 1px solid;
-    }
-    .banner.warn { background: #fffbeb; border-color: #f59e0b; color: #78350f; }
-    .banner.info { background: #eff6ff; border-color: #60a5fa; color: #1e3a8a; }
-    .banner-t { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
-    .banner-d { font-size: 12px; line-height: 1.45; margin-bottom: 10px; }
-
-    .pick-box {
-      border: 1.5px dashed rgba(37, 99, 235, 0.4);
-      border-radius: 16px;
-      background: rgba(239, 246, 255, 0.55);
-      padding: 18px 14px;
-      text-align: center;
+    .share-strip {
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 6px;
-      margin-bottom: 12px;
-      cursor: pointer;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px dashed var(--border-strong);
     }
-    .pick-ic {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      background: #fff;
-      border: 1px solid var(--border);
-      color: var(--accent);
+    .share-ic {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-bg);
+      color: var(--accent-soft);
       display: grid;
       place-items: center;
+      flex-shrink: 0;
     }
 
-    .field-label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
-    .inp, select.inp {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border-strong);
-      background: var(--subtle);
-      color: var(--text);
-      font-size: 14px;
-      outline: none;
-    }
-    .inp:focus { border-color: var(--accent); background: #fff; }
-
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .row-host { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 8px; }
-
-    .stepper {
+    /* DirectLook Preview */
+    .pick-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border: 1px solid var(--border-strong);
+      gap: 10px;
+      padding: 10px 11px;
       border-radius: 12px;
+      border: 1px dashed var(--border-strong);
       background: var(--subtle);
-      padding: 4px;
+      margin-bottom: 10px;
+      cursor: pointer;
     }
-    .step-btn {
-      width: 34px;
-      height: 32px;
-      border: none;
-      border-radius: 9px;
-      background: #fff;
-      color: var(--text);
-      font-size: 16px;
+    .preview-box {
+      border-radius: 13px;
+      background: var(--canvas-bg);
+      border: 1px solid var(--border);
+      padding: 9px 10px 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+    .preview-meta-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .preview-label {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--subtle);
+      color: var(--text-sec);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 62%;
+    }
+    .toner-badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
       font-weight: 700;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid rgba(34,197,94,0.32);
+      white-space: nowrap;
     }
-    .step-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .preview-img {
+      max-width: 190px;
+      max-height: 245px;
+      border-radius: 3px;
+      background: #fff;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.3);
+      display: none;
+    }
+    .preview-img.show { display: block; }
+    .preview-placeholder {
+      height: 150px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 0 18px;
+      line-height: 1.45;
+    }
+
+    .pages-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 3px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .pages-bar::-webkit-scrollbar { display: none; }
+    .pg-pill {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text-sec);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .pg-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pg-single-badge {
+      display: inline-flex;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sec);
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .thr-btns { display: flex; gap: 5px; }
+    .thr-btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     .toggle-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 13px;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 11px;
       background: var(--subtle);
       border: 1px solid var(--border);
       margin-bottom: 8px;
     }
-    .toggle-title { font-size: 13.5px; font-weight: 600; }
-    .switch { position: relative; width: 44px; height: 25px; flex-shrink: 0; }
+    .toggle-t { font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+    .toggle-s { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .switch { position: relative; width: 40px; height: 22px; flex: 0 0 40px; cursor: pointer; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute; inset: 0; border-radius: 999px; background: #cbd5e1; transition: 0.2s;
+      position: absolute; inset: 0; border-radius: 999px;
+      background: var(--switch-off); transition: 0.18s;
     }
-    .slider:before {
-      content: ""; position: absolute; width: 19px; height: 19px; left: 3px; top: 3px;
-      border-radius: 50%; background: #fff; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    .slider::before {
+      content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+      border-radius: 50%; background: #fff; transition: 0.18s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.28);
     }
     .switch input:checked + .slider { background: var(--accent); }
-    .switch input:checked + .slider:before { transform: translateX(19px); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
 
-    .job-row {
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 9px; }
+    .preset-card {
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      text-align: left;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .preset-card.active { border-color: var(--accent); background: var(--accent-bg); }
+    .preset-name { font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+    .preset-meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .preset-card.active .preset-meta { color: var(--accent-soft); }
+
+    .nup-copies {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 11px 12px;
-      border-radius: 13px;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+    .nup-seg { display: inline-flex; gap: 4px; }
+    .nup-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text-sec);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nup-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       background: var(--subtle);
       border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+    }
+    .step-btn {
+      width: 28px;
+      height: 26px;
+      border-radius: 7px;
+      border: none;
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .step-val { font-size: 12px; font-weight: 700; min-width: 24px; text-align: center; }
+
+    .inp-lbl { font-size: 10.5px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 4px; }
+    .inp {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--input);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .inp:focus { border-color: var(--accent); }
+    .host-row { display: grid; grid-template-columns: 2fr 1fr; gap: 7px; }
+
+    .job-card {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
       margin-bottom: 8px;
     }
-    .job-name { font-size: 13.5px; font-weight: 600; word-break: break-word; }
-    .job-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .job-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .job-name { font-size: 12.5px; font-weight: 700; word-break: break-word; }
+    .job-meta { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .duplex-steps { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 10px; }
+    .d-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .d-step.active { border-color: rgba(245,158,11,0.5); background: var(--warn-bg); }
+    .d-step.done { border-color: rgba(34,197,94,0.35); }
+    .d-num {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .d-step.active .d-num { background: var(--warn); color: #111; border-color: var(--warn); }
+    .d-step.done .d-num { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .d-title { font-size: 11.5px; font-weight: 700; }
+    .d-desc { font-size: 10.5px; color: var(--text-sec); margin-top: 1px; line-height: 1.35; }
+
+    /* Analytics */
+    .chart-box {
+      padding: 10px 8px 6px;
+      border-radius: 12px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .bars-row { height: 86px; display: flex; align-items: flex-end; gap: 3px; }
+    .bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+    .bar-fill { width: 100%; border-radius: 3px 3px 1px 1px; background: rgba(59,130,246,0.55); min-height: 2px; }
+    .bar-col.active .bar-fill { background: var(--accent); }
+    .chart-tip { margin-top: 6px; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-sec); }
+
+    .filter-row { display: flex; gap: 5px; }
+    .flt-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text-sec);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .flt-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .hist-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .hist-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .hist-name { font-size: 12px; font-weight: 600; word-break: break-word; }
+    .hist-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Network Failover */
+    .failover-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .fo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .fo-row.active { border-color: rgba(34,197,94,0.42); background: var(--ok-bg); }
+    .fo-row.active-purple { border-color: rgba(167,139,250,0.45); background: var(--purple-bg); }
+    .fo-name { font-size: 11.5px; font-weight: 700; }
+    .fo-sub { font-size: 10px; color: var(--text-sec); margin-top: 1px; }
+    .fo-rtt { font-size: 11px; font-weight: 700; }
 
     /* Bottom Navigation */
     .bottom-nav {
@@ -309,48 +644,42 @@
       bottom: 0;
       z-index: 60;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 6px 8px 10px;
-      background: rgba(255, 255, 255, 0.94);
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 6px 10px;
+      background: var(--nav);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-top: 1px solid var(--border);
     }
     .bnav-btn {
       position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       gap: 3px;
-      padding: 6px 4px;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 11px;
+      padding: 4px 2px;
+      font-size: 10px;
       font-weight: 600;
+      cursor: pointer;
     }
-    .bnav-btn.active { color: var(--accent); }
-    .bnav-ic {
-      width: 34px;
-      height: 26px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-    }
-    .bnav-btn.active .bnav-ic { background: var(--accent-soft); }
+    .bnav-btn.active { color: var(--accent-soft); }
+    .bnav-ic { width: 32px; height: 24px; border-radius: 8px; display: grid; place-items: center; }
+    .bnav-btn.active .bnav-ic { background: var(--accent-bg); }
     .bnav-badge {
       display: none;
       position: absolute;
-      top: 3px;
-      right: 22%;
-      min-width: 16px;
-      height: 16px;
+      top: 1px;
+      right: 16%;
+      min-width: 15px;
+      height: 15px;
       padding: 0 4px;
       border-radius: 999px;
       background: var(--accent);
       color: #fff;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 700;
       align-items: center;
       justify-content: center;
@@ -359,53 +688,102 @@
 
     /* 3D Flip Modal */
     .modal-overlay {
-      position: fixed; inset: 0; z-index: 200;
-      background: rgba(15, 23, 42, 0.54);
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--modal-scrim);
       backdrop-filter: blur(6px);
-      display: none; align-items: center; justify-content: center; padding: 16px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
     .modal-overlay.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 420px; background: #fff;
-      border-radius: 22px; padding: 18px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      width: 100%;
+      max-width: 400px;
+      background: var(--modal-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
     }
     .flip-stage {
-      position: relative; height: 248px; border-radius: 16px;
-      background: radial-gradient(circle at 50% 45%, #fff 0%, #eff4ff 70%, #e2e8f0 100%);
-      border: 1px solid var(--border-strong); perspective: 900px;
-      display: flex; align-items: center; justify-content: center; overflow: hidden; margin: 12px 0;
+      position: relative;
+      height: 224px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 45%, rgba(59,130,246,0.14) 0%, var(--subtle) 78%);
+      border: 1px solid var(--border-strong);
+      perspective: 860px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin: 11px 0 13px;
     }
-    .tray-top, .tray-bot {
-      position: absolute; padding: 4px 12px; border-radius: 999px;
-      background: #1e293b; color: #f1f5f9; font-size: 10.5px; font-weight: 600; z-index: 3;
+    .tray-pill {
+      position: absolute;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #f1f5f9;
+      font-size: 10px;
+      font-weight: 700;
+      z-index: 3;
+      border: 1px solid rgba(255,255,255,0.12);
     }
-    .tray-top { top: 10px; }
-    .tray-bot { bottom: 10px; background: #334155; }
+    .tray-pill.top { top: 10px; }
+    .tray-pill.bot { bottom: 10px; background: #0f172a; }
     .paper-3d {
-      width: 110px; height: 132px; position: relative; transform-style: preserve-3d;
-      animation: mobFlip 6s infinite ease-in-out;
+      width: 100px;
+      height: 120px;
+      position: relative;
+      transform-style: preserve-3d;
+      animation: mobFlip 5.8s infinite ease-in-out;
     }
     @keyframes mobFlip {
-      0%, 18% { transform: translateY(-16px) rotateX(0deg); }
-      35%, 55% { transform: translateY(0) rotateX(180deg) scale(1.03); }
-      72%, 88% { transform: translateY(14px) rotateX(180deg) scale(0.96); }
-      100% { transform: translateY(-16px) rotateX(360deg); }
+      0%, 16% { transform: translateY(-14px) rotateX(0deg); }
+      38%, 56% { transform: translateY(0) rotateX(180deg) scale(1.03); }
+      76%, 90% { transform: translateY(14px) rotateX(180deg) scale(0.96); }
+      100% { transform: translateY(-14px) rotateX(360deg); }
     }
     .pface {
-      position: absolute; inset: 0; border-radius: 10px; backface-visibility: hidden;
-      background: #fff; border: 1.5px solid #cbd5e1; padding: 10px;
-      display: flex; flex-direction: column; justify-content: space-between;
-      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14);
+      position: absolute;
+      inset: 0;
+      border-radius: 9px;
+      backface-visibility: hidden;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #0f172a;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.22);
     }
-    .pface.back { transform: rotateX(180deg); border-color: var(--accent); background: #f8fafc; }
-    .pbadge { font-size: 10px; font-weight: 700; color: var(--accent); background: #eff6ff; padding: 2px 7px; border-radius: 999px; width: fit-content; }
-    .pline { height: 5px; border-radius: 3px; background: #cbd5e1; margin-bottom: 5px; }
+    .pface.back { transform: rotateX(180deg); border-color: #3b82f6; background: #f8fafc; }
+    .pbadge { font-size: 9px; font-weight: 700; color: #1d4ed8; background: #dbeafe; padding: 2px 6px; border-radius: 99px; width: fit-content; }
+    .pline { height: 4px; border-radius: 3px; background: #cbd5e1; margin-bottom: 4px; }
 
     .toast {
-      position: fixed; left: 16px; right: 16px; bottom: 76px; z-index: 300;
-      padding: 11px 14px; border-radius: 13px; background: #0f172a; color: #fff;
-      font-size: 12.5px; font-weight: 500; text-align: center;
-      opacity: 0; transform: translateY(8px); pointer-events: none; transition: 0.2s;
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 72px;
+      z-index: 300;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--toast-bg);
+      color: var(--toast-text);
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: 0.18s;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.34);
     }
     .toast.show { opacity: 1; transform: translateY(0); }
   </style>
@@ -413,160 +791,210 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M6 9V3h12v6" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
-          <rect x="3" y="9" width="18" height="9" rx="3" fill="#ef4444"/>
-          <path d="M7 15h10v6H7v-6z" fill="#f8fafc"/>
-          <circle cx="17.5" cy="12" r="1.4" fill="#4ade80"/>
-        </svg>
-      </div>
+      <div class="brand-mark">C</div>
       <div style="min-width:0;">
         <div class="brand-name">Canon LBP2900</div>
-        <div id="topServerSub" class="brand-sub">Studio Mobile · v2.0.1</div>
+        <div id="topServerSub" class="brand-sub mono">Studio Mobile · v3.2.0</div>
       </div>
     </div>
-    <span id="statusPill" class="pill warn"><span class="pill-dot"></span><span id="statusBadgeText">Ожидание</span></span>
+    <div class="topbar-right">
+      <span id="statusPill" class="pill warn"><span class="pill-dot"></span><span id="statusBadgeText">Ожидание</span></span>
+      <button class="icon-btn" onclick="toggleTheme()" aria-label="Сменить тему">
+        <svg class="ic ic-sm" id="themeIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+    </div>
   </header>
 
   <main class="main">
     <div id="updateBanner" class="banner info">
-      <div class="banner-t">Доступно обновление приложения</div>
+      <div class="banner-hd">
+        <div class="banner-t">Доступно обновление приложения</div>
+        <span id="updateVerTag" class="mono" style="font-size:10.5px;color:var(--accent-soft);font-weight:700;"></span>
+      </div>
       <div id="updateDesc" class="banner-d">На сервере доступна новая версия Canon LBP2900 Mobile.</div>
-      <button class="btn btn-primary" onclick="Native.downloadApkUpdate()">Скачать и установить APK</button>
+      <button class="btn btn-primary btn-sm" style="width:100%;" onclick="Native.downloadApkUpdate()">Скачать и установить APK</button>
     </div>
 
     <div id="duplexBanner" class="banner warn">
-      <div class="banner-t">Переверните стопку бумаги</div>
-      <div class="banner-d">Достаньте листы из верхнего лотка и вставьте обратной стороной в нижний лоток подачи.</div>
+      <div class="banner-hd"><div class="banner-t">Переверните стопку бумаги</div></div>
+      <div class="banner-d">Достаньте отпечатанные нечётные листы из верхнего лотка и вставьте обратной стороной в нижний лоток.</div>
       <div class="btn-grid-2">
-        <button class="btn" onclick="openDuplexModal()">3D-подсказка</button>
-        <button class="btn btn-primary" onclick="Native.continueDuplex()">Продолжить</button>
+        <button class="btn btn-sm" style="width:100%;" onclick="openDuplexModal()">3D-подсказка</button>
+        <button class="btn btn-primary btn-sm" style="width:100%;" onclick="Native.continueDuplex()">Продолжить</button>
       </div>
     </div>
 
-    <!-- TAB 1: HOME / STATUS -->
+    <!-- TAB 1: HOME -->
     <section id="pane-home" class="tab-pane active">
       <div class="card">
-        <div class="card-hd">
-          <div class="card-title-row">
-            <div class="card-ic">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-            </div>
-            <div>
-              <div class="card-title">Состояние принтера</div>
-              <div id="srvRouteLabel" class="card-sub">Сервер не привязан</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="hero-box">
+        <div class="hero-row">
           <div class="hero-art">
-            <svg width="38" height="34" viewBox="0 0 56 48" fill="none">
-              <rect x="14" y="4" width="28" height="12" rx="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
-              <rect x="5" y="14" width="46" height="22" rx="5" fill="#1e293b"/>
-              <rect x="8" y="17" width="40" height="4" rx="2" fill="#ef4444"/>
-              <rect x="16" y="29" width="24" height="15" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
-              <circle id="heroLed" cx="44" cy="24" r="2.4" fill="#94a3b8"/>
+            <svg width="42" height="36" viewBox="0 0 56 48" fill="none">
+              <rect x="14" y="4" width="28" height="11" rx="2.5" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+              <rect x="5" y="14" width="46" height="22" rx="5" fill="#272a34" stroke="#525866" stroke-width="1.2"/>
+              <rect x="9" y="18" width="38" height="3.5" rx="1.7" fill="#3b82f6"/>
+              <rect x="16" y="29" width="24" height="14" rx="2" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+              <circle id="heroLed" cx="44" cy="26" r="2.7" fill="#94a3b8"/>
             </svg>
           </div>
-          <div style="min-width:0;">
-            <div id="heroMsg" class="hero-msg">Не подключён</div>
-            <div id="heroSub" class="hero-meta">Отсканируйте QR или настройте сеть</div>
+          <div style="min-width:0;flex:1;">
+            <div id="heroMsg" class="hero-title">Не подключён</div>
+            <div id="heroRoute" class="hero-route"><span class="route-chip">Отсканируйте умный QR на ПК</span></div>
           </div>
         </div>
 
-        <div class="kpi-row">
-          <div class="kpi"><div class="kpi-k">Тонер 703</div><div id="kpiToner" class="kpi-v">—</div></div>
-          <div class="kpi"><div class="kpi-k">Сегодня</div><div id="kpiToday" class="kpi-v">0 стр.</div></div>
-          <div class="kpi"><div class="kpi-k">Ресурс</div><div id="kpiPages" class="kpi-v">—</div></div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-k">Картридж 703</div>
+            <div id="kpiToner" class="kpi-v mono">—</div>
+            <div class="progress-bar"><div id="kpiTonerBar" class="progress-fill" style="width:0%;"></div></div>
+            <div id="kpiPages" class="kpi-sub">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k">Сегодня</div>
+            <div id="kpiToday" class="kpi-v mono">0 стр.</div>
+            <div class="progress-bar"><div class="progress-fill accent" style="width:35%;"></div></div>
+            <div id="kpiTotal30" class="kpi-sub">30 д.: —</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k">Канал</div>
+            <div id="kpiChannel" class="kpi-v mono">—</div>
+            <div id="kpiEndpoint" class="kpi-sub">ожидание</div>
+          </div>
         </div>
 
         <div class="btn-grid-2">
-          <button class="btn" onclick="Native.refreshStatus(true)">
-            <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-            <span>Обновить</span>
+          <button class="btn btn-primary" onclick="switchPane('print')">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+            <span>DirectLook</span>
           </button>
           <button class="btn" onclick="Native.sendTestPage()">
-            <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
             <span>Пробная стр.</span>
           </button>
           <button class="btn" onclick="Native.sendWol()">
-            <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" x2="12" y1="2" y2="12"/></svg>
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" x2="12" y1="2" y2="12"/></svg>
             <span>Разбудить ПК</span>
           </button>
           <button class="btn" onclick="openDuplexModal()">
-            <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
             <span>3D-дуплекс</span>
           </button>
         </div>
       </div>
 
-      <div class="card" id="homeQuickConnect">
-        <div class="card-title" style="margin-bottom:4px;">Быстрый старт</div>
-        <div class="card-sub" style="margin-bottom:10px;">Нажмите «Выбрать файл» на вкладке Печать или поделитесь PDF из любого мессенджера в «Canon LBP2900».</div>
-        <button class="btn btn-primary" onclick="switchPane('print')">Выбрать документ для печати</button>
+      <div class="share-strip">
+        <div class="share-ic">
+          <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </div>
+        <div style="min-width:0;">
+          <div style="font-size:12px;font-weight:700;">Системное «Поделиться»</div>
+          <div style="font-size:10.5px;color:var(--text-sec);line-height:1.35;margin-top:2px;">Отправьте PDF или фото из Telegram / WhatsApp в Canon LBP2900 — файл сразу откроется с DirectLook превью.</div>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 2: PRINT -->
+    <!-- TAB 2: PRINT (DIRECTLOOK) -->
     <section id="pane-print" class="tab-pane">
       <div class="card">
-        <div class="card-hd">
-          <div class="card-title-row">
-            <div class="card-ic">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
-            </div>
-            <div>
-              <div class="card-title">Печать PDF и фото</div>
-              <div class="card-sub">Работает дома по Wi-Fi и вне дома через HTTPS</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="pick-box" onclick="Native.pickFile()">
-          <div class="pick-ic">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-          </div>
-          <div id="fileTitle" style="font-size:14px;font-weight:700;">Выбрать PDF или изображение</div>
-          <div id="fileMeta" style="font-size:12px;color:var(--muted);">Также можно нажать «Поделиться» в Telegram / WhatsApp</div>
-        </div>
-
-        <div class="row-2">
+        <div class="card-hd" style="margin-bottom:8px;">
           <div>
-            <span class="field-label">Копии</span>
-            <div class="stepper">
-              <button class="step-btn" onclick="stepCopies(-1)">-</button>
-              <span id="copiesVal" class="step-val">1</span>
-              <button class="step-btn" onclick="stepCopies(1)">+</button>
-            </div>
+            <div class="card-title">DirectLook 1-bit предпросмотр</div>
+            <div class="card-sub">Проверка миллиметровки и тонких линий до печати</div>
           </div>
-          <div>
-            <label class="field-label">Страницы</label>
-            <input id="inpRanges" class="inp" type="text" placeholder="Все (напр. 1-3, 5)" />
-          </div>
+          <button class="btn btn-sm" onclick="Native.pickFile()">Выбрать</button>
         </div>
 
-        <div style="margin-bottom:10px;">
-          <label class="field-label">Режим качества</label>
-          <select id="selPreset" class="inp">
-            <option value="0">Документ (600 DPI)</option>
-            <option value="1">Текст / Черновик</option>
-            <option value="2">Графика / Фото</option>
-            <option value="3">Чертёж / Тонкие линии</option>
-          </select>
+        <div class="pick-strip" onclick="Native.pickFile()">
+          <div style="min-width:0;">
+            <div id="fileTitle" style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Выбрать PDF или изображение</div>
+            <div id="fileMeta" style="font-size:10.5px;color:var(--text-muted);margin-top:1px;">PDF, PNG, JPG или «Поделиться» из мессенджера</div>
+          </div>
+          <svg class="ic ic-sm" style="color:var(--accent-soft);" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        </div>
+
+        <div class="preview-box">
+          <div class="preview-meta-bar">
+            <span id="previewLabel" class="preview-label mono">Файл не выбран</span>
+            <span id="tonerBadge" class="toner-badge mono" style="display:none;">Тонер: —</span>
+          </div>
+          <img id="previewImg" class="preview-img" alt="DirectLook 1-bit preview" />
+          <div id="previewPlaceholder" class="preview-placeholder">Выберите PDF или фото — здесь появится точный 1-битный отпечаток CAPT с сервера</div>
+        </div>
+
+        <div id="pagesContainer"></div>
+
+        <div class="ctrl-row">
+          <div style="font-size:11.5px;font-weight:600;color:var(--text-sec);">
+            Порог чёрного: <span id="thrVal" class="mono" style="color:var(--text);font-weight:700;">135</span>
+          </div>
+          <div class="thr-btns">
+            <button class="thr-btn mono" onclick="adjustThreshold(-15)">−15</button>
+            <button class="thr-btn mono" onclick="adjustThreshold(15)">+15</button>
+          </div>
         </div>
 
         <div class="toggle-row">
-          <span class="toggle-title">2-сторонняя печать (ручной дуплекс)</span>
-          <label class="switch"><input id="chkDuplex" type="checkbox"><span class="slider"></span></label>
-        </div>
-        <div class="toggle-row" style="margin-bottom:14px;">
-          <span class="toggle-title">Экономия тонера</span>
-          <label class="switch"><input id="chkToner" type="checkbox"><span class="slider"></span></label>
+          <div>
+            <div class="toggle-t">Усиление тонких линий (Миллиметровка)</div>
+            <div class="toggle-s">Автопорог ≥ 195 для бледных сеток и таблиц</div>
+          </div>
+          <label class="switch">
+            <input id="chkGridBoost" type="checkbox" onchange="onGridBoostToggle(this.checked)" />
+            <span class="slider"></span>
+          </label>
         </div>
 
-        <button class="btn btn-primary" onclick="submitPrint()">Отправить в печать</button>
+        <!-- Exact capt-core PrintPreset IDs: 0=Document, 1=Photo, 2=TonerSave, 3=Blueprint -->
+        <div class="preset-grid">
+          <button class="preset-card active" data-preset="0" onclick="setPreset(0)">
+            <div class="preset-name"><span>Документ</span><span class="mono" style="font-size:9px;color:var(--text-muted);">ID 0</span></div>
+            <div class="preset-meta">Порог 135 · 600 DPI</div>
+          </button>
+          <button class="preset-card" data-preset="3" onclick="setPreset(3)">
+            <div class="preset-name"><span>Чертёж / Сетка</span><span class="mono" style="font-size:9px;color:var(--text-muted);">ID 3</span></div>
+            <div class="preset-meta">Порог 195 · тонкие линии</div>
+          </button>
+          <button class="preset-card" data-preset="1" onclick="setPreset(1)">
+            <div class="preset-name"><span>Фото / Графика</span><span class="mono" style="font-size:9px;color:var(--text-muted);">ID 1</span></div>
+            <div class="preset-meta">Полутона · дизеринг</div>
+          </button>
+          <button class="preset-card" data-preset="2" onclick="setPreset(2)">
+            <div class="preset-name"><span>Эконом</span><span class="mono" style="font-size:9px;color:var(--text-muted);">ID 2</span></div>
+            <div class="preset-meta">Порог 105 · меньше тонера</div>
+          </button>
+        </div>
+
+        <div class="nup-copies">
+          <div class="nup-seg">
+            <button class="nup-btn active" data-nup="1" onclick="setNup(1)">1-Up</button>
+            <button class="nup-btn" data-nup="2" onclick="setNup(2)">2-Up</button>
+            <button class="nup-btn" data-nup="4" onclick="setNup(4)">4-Up</button>
+          </div>
+          <div class="stepper">
+            <button class="step-btn" onclick="stepCopies(-1)">−</button>
+            <span id="copiesVal" class="step-val mono">×1</span>
+            <button class="step-btn" onclick="stepCopies(1)">+</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:9px;">
+          <label class="inp-lbl">Диапазон страниц (необязательно)</label>
+          <input id="inpRanges" class="inp mono" type="text" placeholder="Все страницы (или напр. 1-3, 5)" />
+        </div>
+
+        <div class="toggle-row" style="margin-bottom:12px;">
+          <div>
+            <div class="toggle-t">2-сторонняя печать (ручной дуплекс)</div>
+            <div class="toggle-s">Пауза после нечётных + 3D-подсказка</div>
+          </div>
+          <label class="switch"><input id="chkDuplex" type="checkbox" /><span class="slider"></span></label>
+        </div>
+
+        <button class="btn btn-primary btn-lg" onclick="submitPrint()">
+          <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+          <span id="btnPrintText">Отправить в печать</span>
+        </button>
       </div>
     </section>
 
@@ -574,57 +1002,110 @@
     <section id="pane-queue" class="tab-pane">
       <div class="card">
         <div class="card-hd">
-          <div class="card-title-row">
-            <div class="card-ic">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/></svg>
-            </div>
-            <div>
-              <div class="card-title">Очередь печати</div>
-              <div class="card-sub">Активные и недавние задания</div>
-            </div>
+          <div>
+            <div class="card-title">Очередь печати</div>
+            <div id="queueSummary" class="card-sub">Активные и недавние задания</div>
           </div>
           <button class="btn btn-sm" onclick="Native.refreshStatus(true)">Обновить</button>
         </div>
-        <div id="jobsList"><div style="font-size:13px;color:var(--muted);">Очередь печати пуста.</div></div>
+        <div id="jobsList"><div style="font-size:12px;color:var(--text-muted);">Очередь печати пуста.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:4px;">
+          <div>
+            <div class="card-title">Мастер ручного дуплекса</div>
+            <div class="card-sub">3 шага без перепутанных страниц</div>
+          </div>
+          <button class="btn btn-sm" onclick="openDuplexModal()">3D</button>
+        </div>
+        <div class="duplex-steps">
+          <div class="d-step done">
+            <div class="d-num">1</div>
+            <div>
+              <div class="d-title">Печать нечётных (1, 3, 5…)</div>
+              <div class="d-desc">Выход в верхний лоток текстом вниз.</div>
+            </div>
+          </div>
+          <div class="d-step" id="duplexStep2">
+            <div class="d-num">2</div>
+            <div>
+              <div class="d-title">Переворот пачки</div>
+              <div class="d-desc">Переверните стопку по короткому краю и вставьте в нижний лоток.</div>
+            </div>
+          </div>
+          <div class="d-step">
+            <div class="d-num">3</div>
+            <div>
+              <div class="d-title">Печать чётных (2, 4, 6…)</div>
+              <div class="d-desc">Подтвердите кнопкой «Продолжить».</div>
+            </div>
+          </div>
+        </div>
+        <button class="btn" onclick="openDuplexModal()">Показать 3D-переворот листа</button>
       </div>
     </section>
 
-    <!-- TAB 4: NETWORK -->
+    <!-- TAB 4: ANALYTICS -->
+    <section id="pane-analytics" class="tab-pane">
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:6px;">
+          <div>
+            <div class="card-title">Картридж 703 · ресурс</div>
+            <div class="card-sub">Оценка остатка и прогноз по 30 дням</div>
+          </div>
+          <span id="anaTonerPill" class="pill ok mono">—</span>
+        </div>
+        <div class="progress-bar" style="height:7px;margin-bottom:7px;">
+          <div id="anaTonerBar" class="progress-fill" style="width:0%;"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-sec);">
+          <span>Осталось <b id="anaTonerPages" class="mono" style="color:var(--text);">—</b></span>
+          <span>Прогноз: <b id="anaDaysLeft" class="mono" style="color:var(--text);">—</b></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:7px;">
+          <div>
+            <div class="card-title">Печать по дням (30 дней)</div>
+            <div class="card-sub">Нажмите на столбик для деталей</div>
+          </div>
+          <span id="anaTotal30" class="mono" style="font-size:11px;color:var(--accent-soft);font-weight:700;">0 стр.</span>
+        </div>
+        <div class="chart-box">
+          <div id="barsRow" class="bars-row"></div>
+          <div class="chart-tip">
+            <span id="chartTipLabel">Выберите день на графике</span>
+            <span id="chartTipVal" class="mono" style="font-weight:700;color:var(--text);">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:6px;">
+          <div class="card-title">История (<span id="histCount">0</span>)</div>
+          <div class="filter-row">
+            <button class="flt-btn active" data-flt="all" onclick="setHistFilter('all')">Все</button>
+            <button class="flt-btn" data-flt="ok" onclick="setHistFilter('ok')">Успешно</button>
+            <button class="flt-btn" data-flt="err" onclick="setHistFilter('err')">Ошибки</button>
+          </div>
+        </div>
+        <div id="histList"><div style="font-size:12px;color:var(--text-muted);">История появится после подключения к серверу.</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: NETWORK -->
     <section id="pane-net" class="tab-pane">
       <div class="card">
-        <div class="card-hd">
-          <div class="card-title-row">
-            <div class="card-ic">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
-            </div>
-            <div>
-              <div class="card-title">Сервер печати и туннель</div>
-              <div class="card-sub">Домашний Wi-Fi IP + HTTPS для любой сети</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row-host">
+        <div class="card-hd" style="margin-bottom:8px;">
           <div>
-            <label class="field-label">Локальный IP (Wi-Fi дома)</label>
-            <input id="inpHost" class="inp" type="text" placeholder="192.168.0.107" />
+            <div class="card-title">Канал связи · Auto-Failover</div>
+            <div class="card-sub">Приоритет LAN Wi-Fi, резерв HTTPS Tuna</div>
           </div>
-          <div>
-            <label class="field-label">Порт</label>
-            <input id="inpPort" class="inp" type="number" value="16310" />
-          </div>
+          <button class="btn btn-sm" onclick="Native.refreshStatus(true)">Тест</button>
         </div>
-
-        <div style="margin-bottom:8px;">
-          <label class="field-label">HTTPS-туннель (для другого Wi-Fi / 4G)</label>
-          <input id="inpRemote" class="inp" type="text" placeholder="https://xxxx.ru.tuna.am" />
-        </div>
-
-        <div style="margin-bottom:12px;">
-          <label class="field-label">PIN привязки (6 цифр с ПК или из QR)</label>
-          <input id="inpPin" class="inp" type="number" placeholder="123456" />
-        </div>
-
+        <div id="failoverList" class="failover-list"></div>
         <div class="btn-grid-2">
           <button class="btn" onclick="Native.discoverServers()">Найти в Wi-Fi</button>
           <button class="btn btn-primary" onclick="connectManual()">Подключить по PIN</button>
@@ -632,57 +1113,88 @@
       </div>
 
       <div class="card">
-        <div style="font-size:12px;color:var(--muted);line-height:1.5;">
-          <div id="netStatusLog">Готово к подключению.</div>
-          <div style="margin-top:6px;">Версия приложения: <b id="appVerLabel">2.0.1</b></div>
+        <div class="card-title" style="margin-bottom:9px;">Параметры подключения</div>
+        <div class="host-row" style="margin-bottom:8px;">
+          <div>
+            <label class="inp-lbl">Локальный IP (Wi-Fi дома)</label>
+            <input id="inpHost" class="inp mono" type="text" placeholder="192.168.0.107" />
+          </div>
+          <div>
+            <label class="inp-lbl">Порт</label>
+            <input id="inpPort" class="inp mono" type="number" value="16310" />
+          </div>
         </div>
+        <div style="margin-bottom:8px;">
+          <label class="inp-lbl">HTTPS-туннель (вне дома / 4G)</label>
+          <input id="inpRemote" class="inp mono" type="text" placeholder="https://xxxx.a.tuna.free" />
+        </div>
+        <div>
+          <label class="inp-lbl">PIN привязки (6 цифр из умного QR на ПК)</label>
+          <input id="inpPin" class="inp mono" type="number" placeholder="123456" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:4px;">
+          <div>
+            <div class="card-title">Обновления приложения</div>
+            <div class="card-sub mono">DMITR-laba/canon-lbp2900</div>
+          </div>
+          <span id="appVerLabel" class="pill ok mono">v3.2.0</span>
+        </div>
+        <div id="netStatusLog" style="font-size:11.5px;color:var(--text-sec);line-height:1.45;margin-bottom:9px;">Готово к подключению.</div>
+        <button class="btn btn-sm" style="width:100%;" onclick="Native.refreshStatus(true)">Проверить обновления на сервере</button>
       </div>
     </section>
   </main>
 
   <nav class="bottom-nav">
     <button class="bnav-btn active" data-pane="home" onclick="switchPane('home')">
-      <span class="bnav-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg></span>
+      <span class="bnav-ic"><svg class="ic ic-sm" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg></span>
       <span>Принтер</span>
     </button>
     <button class="bnav-btn" data-pane="print" onclick="switchPane('print')">
-      <span class="bnav-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg></span>
+      <span class="bnav-ic"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6M9 11h6"/></svg></span>
       <span>Печать</span>
     </button>
     <button class="bnav-btn" data-pane="queue" onclick="switchPane('queue')">
-      <span class="bnav-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/></svg></span>
+      <span class="bnav-ic"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/></svg></span>
       <span id="navQueueBadge" class="bnav-badge">0</span>
       <span>Очередь</span>
     </button>
+    <button class="bnav-btn" data-pane="analytics" onclick="switchPane('analytics')">
+      <span class="bnav-ic"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+      <span>Аналитика</span>
+    </button>
     <button class="bnav-btn" data-pane="net" onclick="switchPane('net')">
-      <span class="bnav-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg></span>
+      <span class="bnav-ic"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg></span>
       <span>Сеть</span>
     </button>
   </nav>
 
-  <!-- 3D DUPLEX FLIP MODAL -->
+  <!-- 3D DUPLEX MODAL -->
   <div id="duplexModal" class="modal-overlay" onclick="if(event.target===this)closeDuplexModal()">
     <div class="modal-card">
       <div class="card-hd" style="margin-bottom:4px;">
         <div class="card-title">Переворот листа (2-стор. печать)</div>
         <button class="btn btn-sm" onclick="closeDuplexModal()">Закрыть</button>
       </div>
-      <div style="font-size:12px;color:var(--muted);">Положите отпечатанную стопку обратно текстом вверх</div>
+      <div style="font-size:11.5px;color:var(--text-sec);">Положите отпечатанную стопку обратно текстом вверх</div>
       <div class="flip-stage">
-        <div class="tray-top">Верхний лоток (выход)</div>
+        <div class="tray-pill top">Верхний лоток (выход)</div>
         <div class="paper-3d">
           <div class="pface">
             <span class="pbadge">Стр. 1 (лицо)</span>
             <div><div class="pline"></div><div class="pline"></div><div class="pline" style="width:60%;"></div></div>
-            <div style="font-size:10px;font-weight:700;color:var(--accent);text-align:center;">Верх листа внутрь</div>
+            <div style="font-size:9px;font-weight:700;color:#1d4ed8;text-align:center;">Верх листа внутрь</div>
           </div>
           <div class="pface back">
             <span class="pbadge">Стр. 2 (оборот)</span>
             <div><div class="pline" style="width:65%;"></div><div class="pline"></div></div>
-            <div style="font-size:10px;font-weight:700;color:var(--accent);text-align:center;">Класть в нижний лоток</div>
+            <div style="font-size:9px;font-weight:700;color:#1d4ed8;text-align:center;">В нижний лоток</div>
           </div>
         </div>
-        <div class="tray-bot">Нижний лоток (подача)</div>
+        <div class="tray-pill bot">Нижний лоток (подача)</div>
       </div>
       <button class="btn btn-primary" onclick="Native.continueDuplex();closeDuplexModal()">Продолжить печать чётных</button>
     </div>
@@ -691,17 +1203,110 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    let copiesCount = 1;
+    const ui = {
+      theme: localStorage.getItem('canon_theme') || 'dark',
+      copies: 1,
+      nUp: 1,
+      preset: 0,       // 0=Document, 1=Photo, 2=TonerSave, 3=Blueprint
+      threshold: 135,
+      gridBoost: false,
+      page: 1,
+      totalPages: 1,
+      hasFile: false,
+      histFilter: 'all',
+      history: [],
+      daily30d: []
+    };
+
+    function applyTheme(t) {
+      ui.theme = t === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', ui.theme);
+      try { localStorage.setItem('canon_theme', ui.theme); } catch (e) {}
+      const ic = document.getElementById('themeIcon');
+      if (ic) {
+        ic.innerHTML = ui.theme === 'dark'
+          ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+          : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+      }
+    }
+    function toggleTheme() { applyTheme(ui.theme === 'dark' ? 'light' : 'dark'); }
+    applyTheme(ui.theme);
+
     function switchPane(name) {
       document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === name));
       document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+      window.scrollTo(0, 0);
     }
     function openDuplexModal() { document.getElementById('duplexModal').classList.add('open'); }
     function closeDuplexModal() { document.getElementById('duplexModal').classList.remove('open'); }
+
     function stepCopies(d) {
-      copiesCount = Math.max(1, Math.min(99, copiesCount + d));
-      document.getElementById('copiesVal').textContent = String(copiesCount);
+      ui.copies = Math.max(1, Math.min(99, ui.copies + d));
+      document.getElementById('copiesVal').textContent = '×' + ui.copies;
+      syncPrintBtn();
     }
+    function setNup(n) {
+      ui.nUp = n;
+      document.querySelectorAll('.nup-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.nup) === n));
+    }
+    function setPreset(id) {
+      ui.preset = id;
+      if (id === 3) { ui.threshold = 195; ui.gridBoost = true; }
+      else if (id === 2) { ui.threshold = 105; ui.gridBoost = false; }
+      else { ui.threshold = 135; ui.gridBoost = false; }
+      document.getElementById('chkGridBoost').checked = ui.gridBoost;
+      syncPrintControls();
+      requestPreview();
+    }
+    function adjustThreshold(d) {
+      ui.threshold = Math.max(60, Math.min(230, ui.threshold + d));
+      ui.gridBoost = ui.threshold >= 195;
+      document.getElementById('chkGridBoost').checked = ui.gridBoost;
+      syncPrintControls();
+      requestPreview();
+    }
+    function onGridBoostToggle(checked) {
+      ui.gridBoost = checked;
+      if (checked) { ui.threshold = Math.max(195, ui.threshold); ui.preset = 3; }
+      else { ui.threshold = 135; ui.preset = 0; }
+      syncPrintControls();
+      requestPreview();
+    }
+    function syncPrintControls() {
+      document.getElementById('thrVal').textContent = String(ui.threshold);
+      document.querySelectorAll('.preset-card').forEach(c => c.classList.toggle('active', Number(c.dataset.preset) === ui.preset));
+      syncPrintBtn();
+    }
+    function syncPrintBtn() {
+      const r = document.getElementById('inpRanges').value.trim();
+      const suffix = r ? (' · стр. ' + r) : (ui.hasFile && ui.totalPages > 1 ? (' · ' + ui.totalPages + ' стр.') : '');
+      document.getElementById('btnPrintText').textContent = 'Печатать' + suffix + ' · ×' + ui.copies;
+    }
+    function requestPreview() {
+      if (ui.hasFile && window.Native && Native.requestCaptPreview) {
+        Native.requestCaptPreview(ui.page, ui.threshold, ui.gridBoost, ui.preset);
+      }
+    }
+    function selectPreviewPage(p) {
+      ui.page = p;
+      renderPagesBar();
+      requestPreview();
+    }
+    function renderPagesBar() {
+      const box = document.getElementById('pagesContainer');
+      if (!ui.hasFile) { box.innerHTML = ''; return; }
+      if (ui.totalPages <= 1) {
+        box.innerHTML = '<div style="margin-bottom:9px;"><span class="pg-single-badge">1 стр. (весь документ)</span></div>';
+        return;
+      }
+      let html = '<div class="pages-bar">';
+      for (let i = 1; i <= ui.totalPages; i++) {
+        html += `<button class="pg-pill mono ${i === ui.page ? 'active' : ''}" onclick="selectPreviewPage(${i})">${i}</button>`;
+      }
+      html += '</div>';
+      box.innerHTML = html;
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -714,10 +1319,13 @@
     }
     function submitPrint() {
       const ranges = document.getElementById('inpRanges').value.trim();
-      const preset = Number(document.getElementById('selPreset').value) || 0;
       const duplex = document.getElementById('chkDuplex').checked;
-      const toner = document.getElementById('chkToner').checked;
-      Native.uploadAndPrint(copiesCount, ranges, preset, duplex, toner);
+      const tonerSave = ui.preset === 2;
+      if (Native.uploadAndPrintV2) {
+        Native.uploadAndPrintV2(ui.copies, ranges, ui.preset, duplex, tonerSave, ui.threshold, ui.nUp);
+      } else {
+        Native.uploadAndPrint(ui.copies, ranges, ui.preset, duplex, tonerSave);
+      }
     }
     function connectManual() {
       const h = document.getElementById('inpHost').value.trim();
@@ -727,66 +1335,173 @@
       Native.pairWithInputs(h, p, rem, pin);
     }
 
+    function setHistFilter(f) {
+      ui.histFilter = f;
+      document.querySelectorAll('.flt-btn').forEach(b => b.classList.toggle('active', b.dataset.flt === f));
+      renderHistory();
+    }
+    function renderHistory() {
+      const items = ui.history.filter(h => {
+        if (ui.histFilter === 'ok') return h.status === 'Completed';
+        if (ui.histFilter === 'err') return h.status !== 'Completed';
+        return true;
+      });
+      document.getElementById('histCount').textContent = String(items.length);
+      const el = document.getElementById('histList');
+      if (!items.length) {
+        el.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Записей по выбранному фильтру нет.</div>';
+        return;
+      }
+      el.innerHTML = items.slice(0, 25).map(h => {
+        const ok = h.status === 'Completed';
+        const dt = String(h.timestampUtc || '').slice(0, 16).replace('T', ' ');
+        return `<div class="hist-item">
+          <div style="min-width:0;">
+            <div class="hist-name">${esc(h.documentName || 'Документ')}</div>
+            <div class="hist-sub">${esc(h.source || 'Local')} · ${h.pages || 0} стр. · ${esc(dt)}</div>
+          </div>
+          <span class="pill ${ok ? 'ok' : 'err'}" style="font-size:9.5px;padding:2px 8px;">${ok ? 'Готово' : 'Ошибка'}</span>
+        </div>`;
+      }).join('');
+    }
+    function renderChart() {
+      const row = document.getElementById('barsRow');
+      const data = Array.isArray(ui.daily30d) ? ui.daily30d : [];
+      if (!data.length) {
+        row.innerHTML = '<div style="width:100%;text-align:center;color:var(--text-muted);font-size:11px;align-self:center;">Данных за 30 дней пока нет</div>';
+        return;
+      }
+      const max = Math.max(...data.map(d => d.pages || 0), 1);
+      const sum = data.reduce((a, d) => a + (d.pages || 0), 0);
+      document.getElementById('anaTotal30').textContent = sum + ' стр.';
+      document.getElementById('kpiTotal30').textContent = '30 д.: ' + sum;
+      row.innerHTML = data.map((d, i) => {
+        const p = d.pages || 0;
+        const pct = p === 0 ? 4 : Math.max(10, Math.round((p / max) * 100));
+        return `<div class="bar-col ${i === data.length - 1 ? 'active' : ''}" onclick="pickDay('${esc(d.date)}', ${p}, this)"><div class="bar-fill" style="height:${pct}%;"></div></div>`;
+      }).join('');
+      const last = data[data.length - 1];
+      document.getElementById('chartTipLabel').textContent = last.date || '';
+      document.getElementById('chartTipVal').textContent = (last.pages || 0) + ' стр.';
+    }
+    function pickDay(date, pages, el) {
+      document.querySelectorAll('.bar-col').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('chartTipLabel').textContent = date;
+      document.getElementById('chartTipVal').textContent = pages + ' стр.';
+    }
+
+    window.renderPreview = function(res) {
+      if (!res) return;
+      const img = document.getElementById('previewImg');
+      const ph = document.getElementById('previewPlaceholder');
+      const tb = document.getElementById('tonerBadge');
+      const lbl = document.getElementById('previewLabel');
+      if (res.error) {
+        img.classList.remove('show');
+        ph.style.display = 'flex';
+        ph.textContent = res.error;
+        tb.style.display = 'none';
+        return;
+      }
+      if (res.totalPages && res.totalPages >= 1) {
+        ui.totalPages = res.totalPages;
+        ui.page = Math.min(Math.max(1, res.page || ui.page), ui.totalPages);
+        renderPagesBar();
+        syncPrintBtn();
+      }
+      if (res.pngBase64) {
+        img.src = 'data:image/png;base64,' + res.pngBase64;
+        img.classList.add('show');
+        ph.style.display = 'none';
+      }
+      if (res.tonerEstimatePercent != null) {
+        tb.style.display = 'inline-block';
+        tb.textContent = 'Тонер: ~' + Number(res.tonerEstimatePercent).toFixed(2) + '%';
+      }
+      lbl.textContent = (res.fileName || 'Документ') + ' · ' + ui.page + '/' + ui.totalPages;
+    };
+
     window.renderState = function(st) {
       if (!st) return;
-      if (document.activeElement !== document.getElementById('inpHost') && st.host != null && !document.getElementById('inpHost').value) {
-        document.getElementById('inpHost').value = st.host || '';
-      }
-      if (st.host && document.activeElement !== document.getElementById('inpHost') && st.hostUpdated) {
-        document.getElementById('inpHost').value = st.host;
-      }
-      if (st.port && document.activeElement !== document.getElementById('inpPort')) {
-        document.getElementById('inpPort').value = String(st.port);
-      }
-      if (st.remoteUrl != null && document.activeElement !== document.getElementById('inpRemote') && (st.remoteUpdated || !document.getElementById('inpRemote').value)) {
-        document.getElementById('inpRemote').value = st.remoteUrl;
-      }
-      if (st.pin != null && st.pin !== '' && document.activeElement !== document.getElementById('inpPin')) {
-        document.getElementById('inpPin').value = st.pin;
-      }
+      const hostEl = document.getElementById('inpHost');
+      const portEl = document.getElementById('inpPort');
+      const remEl = document.getElementById('inpRemote');
+      const pinEl = document.getElementById('inpPin');
+      if (document.activeElement !== hostEl && st.host != null && (st.hostUpdated || !hostEl.value)) hostEl.value = st.host || '';
+      if (st.port && document.activeElement !== portEl) portEl.value = String(st.port);
+      if (document.activeElement !== remEl && st.remoteUrl != null && (st.remoteUpdated || !remEl.value)) remEl.value = st.remoteUrl;
+      if (st.pin != null && st.pin !== '' && document.activeElement !== pinEl) pinEl.value = st.pin;
 
-      document.getElementById('topServerSub').textContent = (st.serverName ? st.serverName + ' · ' : '') + 'v' + (st.appVersionName || '2.0.1');
-      document.getElementById('appVerLabel').textContent = st.appVersionName || '2.0.1';
-      document.getElementById('srvRouteLabel').textContent = st.paired
-        ? ((st.serverName || st.host) + (st.remoteUrl ? ' + HTTPS' : ''))
-        : 'Сервер не привязан';
+      const ver = st.appVersionName || '3.2.0';
+      document.getElementById('topServerSub').textContent = (st.serverName ? st.serverName + ' · ' : '') + 'v' + ver;
+      document.getElementById('appVerLabel').textContent = 'v' + ver;
 
-      const health = st.health || (st.paired ? 'Проверка...' : 'Не привязан');
+      const health = st.health || (st.paired ? 'Проверка' : 'Не привязан');
+      const ep = st.activeEndpoint || '';
+      const isTuna = ep.indexOf('https://') === 0 || ep.indexOf('.tuna.') >= 0;
       const pill = document.getElementById('statusPill');
       const led = document.getElementById('heroLed');
-      let cls = 'warn', ledHex = '#f59e0b';
-      if (!st.paired) { cls = 'warn'; ledHex = '#94a3b8'; }
-      else if (health === 'Ready' || health === 'Printing' || health === 'Подключён') { cls = 'ok'; ledHex = '#22c55e'; }
-      else if (health === 'WaitingDuplexFlip') { cls = 'warn'; ledHex = '#f59e0b'; }
-      else if (health === 'Error' || health === 'Disconnected' || health === 'PaperJam' || health === 'NoPaper' || health === 'Офлайн') { cls = 'bad'; ledHex = '#ef4444'; }
+      let cls = 'warn', ledHex = '#f59e0b', pillLabel = health;
+      if (!st.paired) { cls = 'warn'; ledHex = '#94a3b8'; pillLabel = 'Ожидание'; }
+      else if (health === 'Ready' || health === 'Printing' || health === 'Подключён') {
+        cls = isTuna ? 'purple' : 'ok';
+        ledHex = isTuna ? '#a78bfa' : '#22c55e';
+        pillLabel = health === 'Printing' ? 'Печать' : (isTuna ? 'Tuna HTTPS' : 'LAN Wi-Fi');
+      } else if (health === 'WaitingDuplexFlip') { cls = 'warn'; ledHex = '#f59e0b'; pillLabel = 'Дуплекс'; }
+      else if (['Error','Disconnected','PaperJam','NoPaper','CoverOpen','Офлайн'].includes(health)) {
+        cls = 'err'; ledHex = '#ef4444';
+        pillLabel = health === 'NoPaper' ? 'Нет бумаги' : (health === 'CoverOpen' ? 'Крышка' : 'Офлайн');
+      }
       pill.className = 'pill ' + cls;
-      document.getElementById('statusBadgeText').textContent = health;
+      document.getElementById('statusBadgeText').textContent = pillLabel;
       if (led) led.setAttribute('fill', ledHex);
 
-      document.getElementById('heroMsg').textContent = st.statusMessage || (st.paired ? 'Готов к печати' : 'Нажмите «Сеть» или отсканируйте QR');
-      document.getElementById('heroSub').textContent = st.paired
-        ? ('Канал: ' + (st.activeEndpoint || st.host || '—'))
-        : 'Подключение займёт 5 секунд по 6-значному PIN';
+      document.getElementById('heroMsg').textContent = st.statusMessage || (st.paired ? 'Готов к печати' : 'Подключите телефон через умный QR');
+      document.getElementById('heroRoute').innerHTML = st.paired
+        ? `<span class="route-chip ${isTuna ? 'purple' : 'ok'}">${isTuna ? 'HTTPS Tuna' : 'LAN Wi-Fi'}</span><span style="color:var(--text-muted);">→</span><span>${esc(ep || st.host || '—')}</span>`
+        : '<span class="route-chip">Отсканируйте умный QR в Canon LBP2900 Studio на ПК</span>';
 
-      document.getElementById('kpiToner').textContent = st.tonerPercent != null ? (st.tonerPercent + '%') : '—';
+      const pct = st.tonerPercent != null ? st.tonerPercent : null;
+      document.getElementById('kpiToner').textContent = pct != null ? (pct + '%') : '—';
+      document.getElementById('kpiTonerBar').style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0) + '%';
+      document.getElementById('kpiPages').textContent = st.tonerPages != null ? ('~' + st.tonerPages + ' стр.') : '—';
       document.getElementById('kpiToday').textContent = (st.pagesToday ?? 0) + ' стр.';
-      document.getElementById('kpiPages').textContent = st.tonerPages != null ? ('~' + st.tonerPages) : '—';
+      document.getElementById('kpiChannel').textContent = st.paired ? (isTuna ? 'Tuna' : 'LAN') : '—';
+      document.getElementById('kpiEndpoint').textContent = st.paired ? (st.host || 'онлайн') : 'ожидание';
 
-      document.getElementById('duplexBanner').style.display = st.waitingDuplex ? 'block' : 'none';
+      // Analytics card sync
+      document.getElementById('anaTonerPill').textContent = pct != null ? (pct + '%') : '—';
+      document.getElementById('anaTonerBar').style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0) + '%';
+      document.getElementById('anaTonerPages').textContent = st.tonerPages != null ? ('~' + st.tonerPages + ' стр.') : '—';
+      document.getElementById('anaDaysLeft').textContent = st.estimatedDaysLeft != null ? ('~' + st.estimatedDaysLeft + ' дн.') : 'мало данных';
+
+      document.getElementById('duplexBanner').classList.toggle('show', !!st.waitingDuplex);
+      document.getElementById('duplexStep2').classList.toggle('active', !!st.waitingDuplex);
       const ub = document.getElementById('updateBanner');
       if (st.updateAvailable) {
-        ub.style.display = 'block';
-        document.getElementById('updateDesc').textContent = 'На сервере доступна версия ' + (st.latestAndroidVersionName || '') + ' — нажмите для скачивания и обновления APK.';
+        ub.classList.add('show');
+        document.getElementById('updateVerTag').textContent = 'v' + (st.latestAndroidVersionName || '');
+        document.getElementById('updateDesc').textContent = 'На сервере доступна версия v' + (st.latestAndroidVersionName || '') + ' — нажмите для скачивания и установки APK.';
       } else {
-        ub.style.display = 'none';
+        ub.classList.remove('show');
       }
 
       if (st.selectedFileName) {
+        const wasNoFile = !ui.hasFile;
+        ui.hasFile = true;
         document.getElementById('fileTitle').textContent = st.selectedFileName;
-        document.getElementById('fileMeta').textContent = st.selectedFileMeta || 'Файл готов к отправке';
+        document.getElementById('fileMeta').textContent = st.selectedFileMeta || 'Файл готов к печати';
+        if (wasNoFile) {
+          document.getElementById('previewLabel').textContent = st.selectedFileName;
+          renderPagesBar();
+          syncPrintBtn();
+        }
       } else {
+        ui.hasFile = false;
         document.getElementById('fileTitle').textContent = 'Выбрать PDF или изображение';
-        document.getElementById('fileMeta').textContent = 'Также можно нажать «Поделиться» в Telegram / WhatsApp';
+        document.getElementById('fileMeta').textContent = 'PDF, PNG, JPG или «Поделиться» из мессенджера';
+        renderPagesBar();
       }
 
       const jobs = Array.isArray(st.jobs) ? st.jobs : [];
@@ -794,54 +1509,87 @@
       const jb = document.getElementById('navQueueBadge');
       jb.textContent = String(activeCount);
       jb.classList.toggle('show', activeCount > 0);
+      document.getElementById('queueSummary').textContent = activeCount > 0 ? ('Активных заданий: ' + activeCount) : 'Очередь свободна';
 
       const jEl = document.getElementById('jobsList');
       if (!jobs.length) {
-        jEl.innerHTML = '<div style="font-size:13px;color:var(--muted);">Очередь печати пуста.</div>';
+        jEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Очередь печати пуста.</div>';
       } else {
         jEl.innerHTML = jobs.slice(0, 12).map(j => `
-          <div class="job-row">
-            <div style="min-width:0;">
-              <div class="job-name">#${j.id || ''} ${esc(j.name || 'Документ')}</div>
-              <div class="job-sub">${esc(j.status)} · ${j.printed || 0}/${j.total || 0} стр. · ${j.progress || 0}%</div>
+          <div class="job-card">
+            <div class="job-top">
+              <div style="min-width:0;">
+                <div class="job-name">#${j.id || ''} ${esc(j.name || 'Документ')}</div>
+                <div class="job-meta">${esc(j.status)} · ${j.printed || 0}/${j.total || 0} стр. · ${j.progress || 0}%</div>
+              </div>
+              ${!['Completed','Cancelled','Error'].includes(j.status) ? `<button class="btn btn-sm" onclick="Native.cancelJob('${esc(String(j.id))}')">Отмена</button>` : ''}
             </div>
-            ${!['Completed','Cancelled'].includes(j.status) ? `<button class="btn btn-sm" onclick="Native.cancelJob('${esc(String(j.id))}')">Отмена</button>` : ''}
+            <div class="progress-bar" style="margin-top:7px;"><div class="progress-fill accent" style="width:${Math.max(0, Math.min(100, j.progress || 0))}%;"></div></div>
           </div>
         `).join('');
       }
+
+      // Failover list
+      document.getElementById('failoverList').innerHTML = `
+        <div class="fo-row ${st.paired && !isTuna ? 'active' : ''}">
+          <div><div class="fo-name">1. LAN Wi-Fi (приоритет)</div><div class="fo-sub mono">${esc(st.host || 'не задан')}:${st.port || 16310}</div></div>
+          <span class="fo-rtt mono" style="color:${st.paired && !isTuna ? 'var(--ok)' : 'var(--text-muted)'};">${st.paired && !isTuna ? 'активен' : 'резерв'}</span>
+        </div>
+        <div class="fo-row ${st.paired && isTuna ? 'active-purple' : ''}">
+          <div><div class="fo-name">2. HTTPS-туннель Tuna</div><div class="fo-sub mono">${esc(st.remoteUrl || 'не настроен')}</div></div>
+          <span class="fo-rtt mono" style="color:${st.paired && isTuna ? 'var(--purple)' : 'var(--text-sec)'};">${st.paired && isTuna ? 'активен' : 'резерв'}</span>
+        </div>
+      `;
+
+      if (Array.isArray(st.history)) { ui.history = st.history; renderHistory(); }
+      if (Array.isArray(st.daily30d)) { ui.daily30d = st.daily30d; renderChart(); }
       if (st.log) document.getElementById('netStatusLog').textContent = st.log;
       if (st.switchPane) switchPane(st.switchPane);
     };
 
     if (typeof Native === 'undefined') {
-      // Browser preview stub
       window.Native = {
-        refreshStatus: () => showToast('Обновлено'),
+        refreshStatus: () => showToast('Статус обновлён'),
         sendTestPage: () => showToast('Пробная страница отправлена'),
-        sendWol: () => showToast('WoL Magic Packet отправлен'),
+        sendWol: () => showToast('Wake-on-LAN отправлен'),
         continueDuplex: () => showToast('Продолжение дуплекса'),
         pickFile: () => showToast('Выбор файла (Android)'),
-        uploadAndPrint: () => showToast('Отправка задания на печать'),
+        uploadAndPrintV2: () => showToast('Отправка задания в печать'),
+        requestCaptPreview: () => {},
         cancelJob: () => showToast('Задание отменено'),
         discoverServers: () => showToast('Поиск сервера в Wi-Fi...'),
         pairWithInputs: () => showToast('Привязка по PIN...'),
-        downloadApkUpdate: () => showToast('Скачивание APK...')
+        downloadApkUpdate: () => showToast('Скачивание APK v3.2.0...')
       };
       window.renderState({
         paired: true,
         host: '192.168.0.107',
         port: 16310,
-        remoteUrl: 'https://xxxx.ru.tuna.am',
+        remoteUrl: 'https://xxxx.a.tuna.free',
         serverName: 'DESKTOP-05QJ6LH',
-        appVersionName: '2.0.1',
+        appVersionName: '3.2.0',
         health: 'Ready',
         statusMessage: 'Готов к печати',
-        activeEndpoint: '192.168.0.107:16310',
-        tonerPercent: 92,
-        tonerPages: 1830,
+        activeEndpoint: '192.168.0.107',
+        tonerPercent: 91,
+        tonerPages: 1824,
         pagesToday: 4,
+        estimatedDaysLeft: 46,
         jobs: [],
-        log: 'Подключено: 192.168.0.107 + HTTPS-туннель Tuna'
+        daily30d: [
+          { date: '2026-12-15', pages: 3 },
+          { date: '2026-12-16', pages: 7 },
+          { date: '2026-12-17', pages: 12 },
+          { date: '2026-12-18', pages: 5 },
+          { date: '2026-12-19', pages: 9 },
+          { date: '2026-12-20', pages: 2 },
+          { date: '2026-12-21', pages: 4 }
+        ],
+        history: [
+          { documentName: 'лаба.pdf (стр. 9)', source: 'Quick Print', pages: 1, status: 'Completed', timestampUtc: '2026-12-21T10:14:00Z' },
+          { documentName: 'horiz.pdf', source: 'Android', pages: 1, status: 'Completed', timestampUtc: '2026-12-20T15:48:00Z' }
+        ],
+        log: 'Подключено: 192.168.0.107 + резерв HTTPS Tuna'
       });
     } else if (Native.onWebReady) {
       Native.onWebReady();

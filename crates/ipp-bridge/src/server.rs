@@ -201,10 +201,8 @@ fn is_local_only_endpoint(path: &str, method: &Method) -> bool {
                 | "/api/update/config"
                 | "/api/update/check"
                 | "/api/update/apply"
-                | "/api/history"
                 | "/api/logs"
                 | "/api/ui/prefs"
-                | "/api/preview-capt"
         )
 }
 
@@ -2429,8 +2427,8 @@ fn format_page_ranges(ranges: &[(i32, i32)]) -> String {
 }
 
 pub const CURRENT_APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const CURRENT_ANDROID_VERSION_CODE: u32 = 2;
-pub const CURRENT_ANDROID_VERSION_NAME: &str = "2.0.1";
+pub const CURRENT_ANDROID_VERSION_CODE: u32 = 3;
+pub const CURRENT_ANDROID_VERSION_NAME: &str = "3.2.0";
 pub const DEFAULT_GITHUB_REPO: &str = capt_core::DEFAULT_GITHUB_REPO;
 
 pub fn effective_github_repo(cfg: &capt_core::BridgeConfig) -> String {
