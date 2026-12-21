@@ -521,6 +521,8 @@ impl JobQueueManager {
     }
 
     async fn status_poll_loop(self: Arc<Self>) {
+        let mut idle_no_paper_streak: u8 = 0;
+        let mut idle_fault_streak: u8 = 0;
         while !self.shutdown.load(Ordering::Relaxed) {
             let cfg = self.config_store.load();
             let skip_usb = cfg.role == BridgeRole::WifiClient && cfg.client.paired_server.is_some();
@@ -537,24 +539,41 @@ impl JobQueueManager {
                         s.device_id = Some(dev_id);
                         match health_res {
                             Ok(st) => {
-                                let raw = st.to_health_state();
-                                let h = match raw {
-                                    PrinterHealthState::NoPaper
-                                    | PrinterHealthState::CoverOpen
-                                    | PrinterHealthState::PaperJam => raw,
-                                    _ => PrinterHealthState::Ready,
+                                let (h, msg) = if st.paper_jam() {
+                                    idle_fault_streak = idle_fault_streak.saturating_add(1);
+                                    idle_no_paper_streak = 0;
+                                    if idle_fault_streak >= 2 {
+                                        (PrinterHealthState::PaperJam, "Замятие бумаги")
+                                    } else {
+                                        (PrinterHealthState::Ready, "Готов к печати")
+                                    }
+                                } else if st.cover_open() {
+                                    idle_fault_streak = idle_fault_streak.saturating_add(1);
+                                    idle_no_paper_streak = 0;
+                                    if idle_fault_streak >= 2 {
+                                        (PrinterHealthState::CoverOpen, "Открыта крышка картриджа")
+                                    } else {
+                                        (PrinterHealthState::Ready, "Готов к печати")
+                                    }
+                                } else if st.confirmed_no_paper_idle() {
+                                    idle_no_paper_streak = idle_no_paper_streak.saturating_add(1);
+                                    idle_fault_streak = 0;
+                                    if idle_no_paper_streak >= 3 {
+                                        (PrinterHealthState::NoPaper, "Нет бумаги в лотке")
+                                    } else {
+                                        (PrinterHealthState::Ready, "Готов к печати")
+                                    }
+                                } else {
+                                    idle_no_paper_streak = 0;
+                                    idle_fault_streak = 0;
+                                    (PrinterHealthState::Ready, "Готов к печати")
                                 };
                                 s.health = h;
-                                s.status_message = match h {
-                                    PrinterHealthState::Ready => "Готов к печати",
-                                    PrinterHealthState::NoPaper => "Нет бумаги в лотке",
-                                    PrinterHealthState::CoverOpen => "Открыта крышка картриджа",
-                                    PrinterHealthState::PaperJam => "Замятие бумаги",
-                                    _ => "Готов к печати",
-                                }
-                                .to_string();
+                                s.status_message = msg.to_string();
                             }
                             Err(_) => {
+                                idle_no_paper_streak = 0;
+                                idle_fault_streak = 0;
                                 s.health = PrinterHealthState::Disconnected;
                                 s.status_message = "Порт USB занят или принтер отключён".to_string();
                             }
@@ -562,6 +581,8 @@ impl JobQueueManager {
                         s.last_poll_at = Local::now();
                     }
                     None => {
+                        idle_no_paper_streak = 0;
+                        idle_fault_streak = 0;
                         let mut s = self.state.lock().unwrap();
                         s.device_id = None;
                         s.health = PrinterHealthState::Disconnected;
@@ -636,8 +657,17 @@ impl JobQueueManager {
                             ls.info(format!("Job #{job_id} completed: {doc_name} ({total} pages)"));
                         }
                     }
-                    Err(e) if cancelled.load(Ordering::Relaxed) || e.contains("отменена") => {
+                    Err(e) if cancelled.load(Ordering::Relaxed) || e.contains("отменена") || e.contains("Отменено") => {
                         let mut s = self.state.lock().unwrap();
+                        if matches!(
+                            s.health,
+                            PrinterHealthState::NoPaper
+                                | PrinterHealthState::Printing
+                                | PrinterHealthState::WarmingUp
+                        ) {
+                            s.health = PrinterHealthState::Ready;
+                            s.status_message = "Готов к печати".to_string();
+                        }
                         if let Some(job) = s.jobs.get_mut(&job_id) {
                             job.status = PrintJobStatus::Cancelled;
                             job.message = "Отменено".to_string();

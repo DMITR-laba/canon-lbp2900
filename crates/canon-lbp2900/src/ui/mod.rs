@@ -45,6 +45,7 @@ pub struct CanonStudioView {
     preview_loading: bool,
     qr_image: Option<Arc<Image>>,
     qr_last_url: String,
+    qr_mode: &'static str,
     duplex_step: u8,
     toner_save: bool,
     manual_duplex: bool,
@@ -166,6 +167,7 @@ impl CanonStudioView {
             preview_loading: false,
             qr_image: None,
             qr_last_url: String::new(),
+            qr_mode: "remote",
             duplex_step: 2,
             toner_save: false,
             manual_duplex: true,
@@ -186,12 +188,11 @@ impl CanonStudioView {
             .connect_url
             .clone()
             .filter(|u| !u.trim().is_empty())
-            .or_else(|| self.snapshot.status.remote_url.clone().filter(|u| !u.trim().is_empty()))
             .unwrap_or_default();
         if url.is_empty() || url == self.qr_last_url {
             return;
         }
-        if let Ok(png) = encode_qr_png(&url, 5) {
+        if let Ok(png) = encode_qr_png(&url, 4) {
             self.qr_image = Some(Arc::new(Image::from_bytes(ImageFormat::Png, png)));
             self.qr_last_url = url;
         }
@@ -1666,7 +1667,7 @@ impl CanonStudioView {
                                     .items_center()
                                     .justify_center()
                                     .when_some(self.qr_image.clone(), |el, im| {
-                                        el.child(img(im).size(px(148.0)))
+                                        el.child(img(im).size(px(156.0)))
                                     })
                                     .when(self.qr_image.is_none(), |el| {
                                         el.child(div().text_xs().text_color(rgb(0x64748b)).child("Загрузка QR..."))
@@ -1675,13 +1676,37 @@ impl CanonStudioView {
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
                                     .flex()
                                     .flex_col()
                                     .gap_2()
-                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Нативный Smart QR (без браузера)"))
+                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Умный QR-код (приложение + APK)"))
+                                    .child(div().text_xs().text_color(t.text_muted).child("Есть приложение → подключит · Нет → скачает APK"))
                                     .child(div().text_xs().text_color(t.text_muted).child("PIN привязки (15 мин):"))
                                     .child(div().text_xl().font_weight(FontWeight::BOLD).text_color(t.accent_soft).child(qr.pin.clone().unwrap_or_else(|| "—".into())))
-                                    .child(div().text_xs().text_color(t.text_secondary).child(format!("LAN: {}", st.remote_ip.as_deref().unwrap_or("—"))))
+                                    .child(div().text_xs().text_color(t.text_secondary).child(format!(
+                                        "Маршрут: {} · LAN: {}",
+                                        if self.qr_mode == "lan" { "LAN /connect" } else { "HTTPS /connect" },
+                                        st.remote_ip.as_deref().unwrap_or("—")
+                                    )))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap_2()
+                                            .child(self.btn(t, "qr-mode-rem", "HTTPS (любой Wi-Fi)", self.qr_mode == "remote", |this, cx| {
+                                                this.qr_mode = "remote";
+                                                let b = Arc::clone(&this.bridge);
+                                                std::thread::spawn(move || b.set_qr_mode("remote"));
+                                                cx.notify();
+                                            }, cx))
+                                            .child(self.btn(t, "qr-mode-lan", "Только LAN", self.qr_mode == "lan", |this, cx| {
+                                                this.qr_mode = "lan";
+                                                let b = Arc::clone(&this.bridge);
+                                                std::thread::spawn(move || b.set_qr_mode("lan"));
+                                                cx.notify();
+                                            }, cx)),
+                                    )
                                     .child(
                                         div()
                                             .flex()

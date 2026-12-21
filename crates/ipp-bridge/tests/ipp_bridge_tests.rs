@@ -391,6 +391,39 @@ fn qr_matrix_and_preview_helpers_work() {
     assert_eq!(ipp_bridge::raster::pdf::count_pdf_pages(minimal_valid_pdf()), Some(1));
 }
 
+#[test]
+fn tuna_proxy_headers_block_local_bypass_and_root_serves_apk_only() {
+    use axum::http::{header, HeaderMap, HeaderValue};
+    use ipp_bridge::server::{is_local_request, render_apk_download_only_html};
+    use std::net::IpAddr;
+
+    let loopback = Some(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)));
+    let local_ips = [Ipv4Addr::new(192, 168, 0, 107)];
+
+    let mut h_local = HeaderMap::new();
+    h_local.insert(header::HOST, HeaderValue::from_static("127.0.0.1:16310"));
+    assert!(is_local_request(loopback, &h_local, &local_ips));
+
+    let mut h_tuna_host = HeaderMap::new();
+    h_tuna_host.insert(
+        header::HOST,
+        HeaderValue::from_static("frosty-valley-0495.a.tuna.free"),
+    );
+    assert!(!is_local_request(loopback, &h_tuna_host, &local_ips));
+
+    let mut h_xff = HeaderMap::new();
+    h_xff.insert(header::HOST, HeaderValue::from_static("127.0.0.1:16310"));
+    h_xff.insert("x-forwarded-for", HeaderValue::from_static("95.165.1.2"));
+    assert!(!is_local_request(loopback, &h_xff, &local_ips));
+
+    let html = render_apk_download_only_html();
+    assert!(html.contains("/download/android.apk"));
+    assert!(html.contains("CanonLbp2900-Mobile.apk"));
+    assert!(!html.contains("quickprint"));
+    assert!(!html.contains("/api/status"));
+    assert!(!html.contains("Центр управления печатью"));
+}
+
 fn minimal_valid_pdf() -> &'static [u8] {
     b"%PDF-1.4\n\
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\

@@ -108,17 +108,44 @@ impl CaptStatus {
     pub fn paper_jam(&self) -> bool { (self.words[2] & 0x0008) != 0 }
     pub fn no_paper(&self) -> bool { self.no_paper1() || self.no_paper2() }
 
+    pub fn is_actively_working(&self) -> bool {
+        self.printing()
+            || self.processing()
+            || self.processing1()
+            || self.busy()
+            || self.power_up()
+            || self.uninit1()
+            || self.uninit2()
+    }
+
+    pub fn confirmed_no_paper_during_print(&self) -> bool {
+        !self.cover_open()
+            && !self.paper_jam()
+            && !self.is_actively_working()
+            && (self.no_paper2() || (self.no_paper1() && !self.ready1() && !self.ready2()))
+    }
+
+    pub fn confirmed_no_paper_idle(&self) -> bool {
+        !self.cover_open()
+            && !self.paper_jam()
+            && !self.is_actively_working()
+            && self.no_paper1()
+            && self.no_paper2()
+            && !self.ready1()
+            && !self.ready2()
+    }
+
     pub fn to_health_state(&self) -> PrinterHealthState {
         if self.paper_jam() {
             PrinterHealthState::PaperJam
         } else if self.cover_open() {
             PrinterHealthState::CoverOpen
-        } else if self.no_paper() {
-            PrinterHealthState::NoPaper
         } else if self.power_up() || self.uninit1() || self.uninit2() {
             PrinterHealthState::WarmingUp
         } else if self.printing() || self.processing() || self.processing1() || self.busy() {
             PrinterHealthState::Printing
+        } else if self.confirmed_no_paper_during_print() {
+            PrinterHealthState::NoPaper
         } else {
             PrinterHealthState::Ready
         }
@@ -251,13 +278,9 @@ impl Lbp2900Engine {
     }
 
     async fn get_x_status(&self) -> Result<CaptStatus, String> {
-        let p = self.send_recv(capt_cmd::CHK_STATUS, &[]).await?;
-        let mut st = CaptStatus::parse_payload(&p);
-        if st.x_status_changed() {
-            let xp = self.send_recv(capt_cmd::CHK_X_STATUS, &[]).await?;
-            st = CaptStatus::parse_payload(&xp);
-        }
-        Ok(st)
+        let _ = self.send_recv(capt_cmd::CHK_STATUS, &[]).await?;
+        let xp = self.send_recv(capt_cmd::CHK_X_STATUS, &[]).await?;
+        Ok(CaptStatus::parse_payload(&xp))
     }
 
     async fn wait_ready(&self, stage: &str) -> Result<(), String> {
@@ -474,6 +497,7 @@ impl Lbp2900Engine {
             self.send_job_setup(6, decoding_page).await?;
 
             let mut no_paper_polls = 0usize;
+            let mut reported_no_paper = false;
             loop {
                 check_cancel()?;
                 capt_st = self.get_x_status().await?;
@@ -482,6 +506,7 @@ impl Lbp2900Engine {
                 }
                 if capt_st.cover_open() {
                     no_paper_polls = 0;
+                    reported_no_paper = false;
                     progress(CaptProgressEvent {
                         health: PrinterHealthState::CoverOpen,
                         current_page: page_num,
@@ -489,9 +514,10 @@ impl Lbp2900Engine {
                         message: "Открыта крышка картриджа.".to_string(),
                         percent: 0,
                     });
-                } else if capt_st.no_paper() && !capt_st.printing() && !capt_st.processing1() {
+                } else if capt_st.confirmed_no_paper_during_print() {
                     no_paper_polls += 1;
-                    if no_paper_polls >= 3 {
+                    if no_paper_polls >= 16 {
+                        reported_no_paper = true;
                         progress(CaptProgressEvent {
                             health: PrinterHealthState::NoPaper,
                             current_page: page_num,
@@ -500,7 +526,7 @@ impl Lbp2900Engine {
                             percent: 0,
                         });
                     }
-                    if no_paper_polls >= 8 && no_paper_polls % 8 == 0 {
+                    if no_paper_polls >= 24 && no_paper_polls % 20 == 0 {
                         self.send_recv(capt_cmd::START1, &[]).await?;
                         self.send_recv(capt_cmd::START2, &[]).await?;
                         self.send_recv(capt_cmd::START3, &[]).await?;
@@ -509,6 +535,16 @@ impl Lbp2900Engine {
                         self.wait_ready("nopaper_retry_fire").await?;
                     }
                 } else {
+                    if reported_no_paper {
+                        reported_no_paper = false;
+                        progress(CaptProgressEvent {
+                            health: PrinterHealthState::Printing,
+                            current_page: page_num,
+                            total_pages,
+                            message: format!("Печать страницы {page_num} из {total_pages}..."),
+                            percent: ((page_idx * 100 + 80) / pages.len()).clamp(1, 99) as i32,
+                        });
+                    }
                     no_paper_polls = 0;
                 }
                 sleep_ms(self.poll_interval_ms).await;

@@ -199,12 +199,16 @@ pub struct UpdateCheckSnapshot {
 pub struct QrInfoSnapshot {
     #[serde(default)]
     pub pin: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "url")]
     pub connect_url: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "serverIp")]
     pub local_ip: Option<String>,
     #[serde(default)]
     pub remote_url: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub ttl_seconds: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -274,6 +278,8 @@ pub struct BridgeClient {
     probe_client: Client,
     poll_tick: Mutex<u64>,
     auto_checked_once: Mutex<bool>,
+    qr_mode: Mutex<String>,
+    no_paper_toast_streak: Mutex<u8>,
     pub snapshot: Arc<Mutex<UiSnapshot>>,
 }
 
@@ -295,8 +301,27 @@ impl BridgeClient {
             probe_client,
             poll_tick: Mutex::new(0),
             auto_checked_once: Mutex::new(false),
+            qr_mode: Mutex::new("remote".to_string()),
+            no_paper_toast_streak: Mutex::new(0),
             snapshot: Arc::new(Mutex::new(UiSnapshot::default())),
         })
+    }
+
+    pub fn set_qr_mode(&self, mode: &str) {
+        let norm = if mode.eq_ignore_ascii_case("lan") {
+            "lan"
+        } else {
+            "remote"
+        };
+        *self.qr_mode.lock().unwrap_or_else(|e| e.into_inner()) = norm.to_string();
+        if let Ok(q) = self
+            .client
+            .get(format!("{}/api/wifi/qr-info?mode={norm}", self.base_url))
+            .send()
+            .and_then(|r| r.json::<QrInfoSnapshot>())
+        {
+            self.snapshot.lock().unwrap_or_else(|e| e.into_inner()).qr_info = q;
+        }
     }
 
     #[allow(dead_code)]
@@ -350,10 +375,15 @@ impl BridgeClient {
             .send()
             .and_then(|r| r.json::<UpdateConfigSnapshot>());
 
+        let qr_mode_copy = self
+            .qr_mode
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let qr_res = if tick == 1 || tick % 6 == 0 {
             Some(
                 self.client
-                    .get(format!("{}/api/wifi/qr-info", self.base_url))
+                    .get(format!("{}/api/wifi/qr-info?mode={qr_mode_copy}", self.base_url))
                     .send()
                     .and_then(|r| r.json::<QrInfoSnapshot>()),
             )
@@ -396,12 +426,26 @@ impl BridgeClient {
 
         if let Ok(st) = status_res {
             guard.online = true;
-            if !prev_health.is_empty() && prev_health != st.health {
-                match st.health.as_str() {
-                    "NoPaper" => toast = Some(("Canon LBP2900".into(), "Нет бумаги в лотке".into())),
-                    "CoverOpen" => toast = Some(("Canon LBP2900".into(), "Открыта крышка картриджа".into())),
-                    "PaperJam" => toast = Some(("Canon LBP2900".into(), "Замятие бумаги".into())),
-                    _ => {}
+            if st.health == "NoPaper" {
+                let mut streak = self
+                    .no_paper_toast_streak
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                *streak = streak.saturating_add(1);
+                if *streak == 2 {
+                    toast = Some(("Canon LBP2900".into(), "Нет бумаги в лотке".into()));
+                }
+            } else {
+                *self
+                    .no_paper_toast_streak
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = 0;
+                if !prev_health.is_empty() && prev_health != st.health {
+                    match st.health.as_str() {
+                        "CoverOpen" => toast = Some(("Canon LBP2900".into(), "Открыта крышка картриджа".into())),
+                        "PaperJam" => toast = Some(("Canon LBP2900".into(), "Замятие бумаги".into())),
+                        _ => {}
+                    }
                 }
             }
             guard.status = st;
@@ -555,16 +599,21 @@ impl BridgeClient {
             .status
             .role
             .eq_ignore_ascii_case("WifiServer");
+        let qr_mode = self
+            .qr_mode
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let qr_url = if is_server {
             let _ = self
                 .client
                 .post(format!("{}/api/wifi/pin", self.base_url))
                 .send()
                 .map_err(|e| e.to_string())?;
-            format!("{}/api/wifi/qr-info", self.base_url)
+            format!("{}/api/wifi/qr-info?mode={qr_mode}", self.base_url)
         } else {
             // In WifiClient mode, never mutate role to WifiServer — request a fresh remote PIN instead.
-            format!("{}/api/wifi/qr-info?fresh=1", self.base_url)
+            format!("{}/api/wifi/qr-info?fresh=1&mode={qr_mode}", self.base_url)
         };
         if let Ok(q) = self
             .client

@@ -278,3 +278,30 @@ fn nup_and_page_ranges_and_qr_work() {
     assert!(svg.starts_with("<svg"));
     assert!(svg.contains("<rect"));
 }
+
+#[test]
+fn capt_status_no_paper_guards_prevent_false_positives() {
+    // Transient no_paper1 while ready1 is set must NOT trigger NoPaper
+    let mut st = CaptStatus::default();
+    st.words[0] = 0x8000 | 0x0002; // ready1 + no_paper1
+    assert!(!st.confirmed_no_paper_idle());
+    assert!(!st.confirmed_no_paper_during_print());
+    assert_eq!(st.to_health_state(), PrinterHealthState::Ready);
+
+    // no_paper1 while warming up or printing must NOT override WarmingUp/Printing
+    st.words[0] = 0x0002;
+    st.words[1] = 0x0001; // power_up
+    assert!(!st.confirmed_no_paper_during_print());
+    assert_eq!(st.to_health_state(), PrinterHealthState::WarmingUp);
+
+    st.words[1] = 0x0004; // printing
+    assert!(!st.confirmed_no_paper_during_print());
+    assert_eq!(st.to_health_state(), PrinterHealthState::Printing);
+
+    // Both no_paper flags, not ready, not actively working => confirmed NoPaper
+    st.words[0] = 0x0002; // no_paper1
+    st.words[1] = 0x4000; // no_paper2
+    assert!(st.confirmed_no_paper_during_print());
+    assert!(st.confirmed_no_paper_idle());
+    assert_eq!(st.to_health_state(), PrinterHealthState::NoPaper);
+}

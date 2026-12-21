@@ -14,7 +14,7 @@ use ui::bridge_client::BridgeClient;
 use win_shell::APP_WINDOW_TITLE;
 use windows::core::w;
 
-static WEB_UI_HTML: &str = include_str!("../web/index.html");
+// Web UI is no longer exposed on HTTP root (APK download only via Tuna).
 
 struct CliArgs {
     data_dir: Option<PathBuf>,
@@ -99,7 +99,7 @@ fn main() {
                 http_port_override: args.port,
                 bind_loopback_only: false,
                 enable_discovery: true,
-                web_ui_html: Some(WEB_UI_HTML),
+                web_ui_html: None,
                 custom_transport: None,
             })
             .await
@@ -161,7 +161,7 @@ fn main() {
                     http_port_override: port_override,
                     bind_loopback_only: false,
                     enable_discovery: true,
-                    web_ui_html: Some(WEB_UI_HTML),
+                    web_ui_html: None,
                     custom_transport: None,
                 })
                 .await

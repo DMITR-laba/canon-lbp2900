@@ -58,7 +58,6 @@ pub struct AppState {
 
 pub fn build_router(state: Arc<AppState>) -> Router {
     let protected = Router::new()
-        .route("/", get(get_web_ui))
         .route("/ipp/print", post(post_ipp_print))
         .route("/api/status", get(get_status))
         .route("/api/jobs", get(get_jobs))
@@ -103,6 +102,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .with_state(Arc::clone(&state));
 
     let public = Router::new()
+        .route("/", get(get_apk_download_landing))
         .route("/connect", get(get_connect_page))
         .route("/download/android.apk", get(get_download_android_apk))
         .route("/api/app/version", get(get_app_version))
@@ -141,10 +141,49 @@ fn is_loopback_peer(ip: IpAddr, local_ips: &[std::net::Ipv4Addr]) -> bool {
     }
 }
 
+pub fn is_local_request(
+    peer_ip: Option<IpAddr>,
+    headers: &axum::http::HeaderMap,
+    local_ips: &[std::net::Ipv4Addr],
+) -> bool {
+    if let Some(ip) = peer_ip {
+        if !is_loopback_peer(ip, local_ips) {
+            return false;
+        }
+    }
+    for h in [
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-real-ip",
+        "forwarded",
+        "cf-connecting-ip",
+    ] {
+        if headers.contains_key(h) {
+            return false;
+        }
+    }
+    if let Some(host_val) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) {
+        let h = host_val.trim();
+        let bare = if let Some(rest) = h.strip_prefix('[') {
+            rest.split(']').next().unwrap_or("")
+        } else {
+            h.split(':').next().unwrap_or("")
+        };
+        if bare.eq_ignore_ascii_case("localhost") || bare == "127.0.0.1" || bare == "::1" {
+            return true;
+        }
+        if let Ok(v4) = bare.parse::<std::net::Ipv4Addr>() {
+            return v4.is_loopback() || local_ips.contains(&v4);
+        }
+        return false;
+    }
+    true
+}
+
 fn is_local_only_endpoint(path: &str, method: &Method) -> bool {
     let low = path.to_ascii_lowercase();
-    low == "/"
-        || low == "/api/wifi/pin"
+    low == "/api/wifi/pin"
         || low.starts_with("/api/wifi/pin/")
         || low.starts_with("/api/wifi/clients")
         || (low == "/api/wifi/config" && method == Method::POST)
@@ -177,10 +216,11 @@ async fn wifi_auth_middleware(
     let path = req.uri().path().to_string();
     let method = req.method().clone();
     let net = get_host_network_snapshot();
-    let is_local = match req.extensions().get::<ConnectInfo<SocketAddr>>() {
-        Some(ConnectInfo(addr)) => is_loopback_peer(addr.ip(), &net.local_ips),
-        None => true,
-    };
+    let peer_ip = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ConnectInfo(addr)| addr.ip());
+    let is_local = is_local_request(peer_ip, req.headers(), &net.local_ips);
 
     let cfg = state.config_store.load();
     if cfg.role != BridgeRole::WifiServer {
@@ -239,12 +279,98 @@ async fn wifi_auth_middleware(
     next.run(req).await
 }
 
-async fn get_web_ui(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    if let Some(html) = state.web_ui_html {
-        Html(html).into_response()
-    } else {
-        Html("<h1>Canon LBP2900 Bridge (Rust)</h1><p>API active.</p>").into_response()
-    }
+pub fn render_apk_download_only_html() -> String {
+    format!(
+        r#"<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Canon LBP2900 Mobile — Скачать APK</title>
+  <style>
+    :root {{ color-scheme: dark; }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      min-height: 100vh;
+      font-family: "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(760px 420px at 50% 0%, rgba(59,130,246,0.16), transparent 60%), #111216;
+      color: #f3f3f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }}
+    .card {{
+      width: 100%;
+      max-width: 400px;
+      background: #1b1d23;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 20px;
+      padding: 26px 22px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+      text-align: center;
+    }}
+    .logo {{
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 24px;
+      display: inline-grid;
+      place-items: center;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 24px rgba(59,130,246,0.34);
+    }}
+    h1 {{ font-size: 21px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 6px; }}
+    .ver {{
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(59,130,246,0.16);
+      color: #60a5fa;
+      margin-bottom: 12px;
+    }}
+    .sub {{ font-size: 13.5px; color: #a2a7b2; line-height: 1.48; margin-bottom: 20px; }}
+    .btn {{
+      display: block;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: #3b82f6;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 14.5px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(59,130,246,0.32);
+    }}
+    .btn:active {{ transform: scale(0.98); }}
+    .note {{ font-size: 12px; color: #707684; line-height: 1.45; margin-top: 14px; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">C</div>
+    <h1>Canon LBP2900 Mobile</h1>
+    <div class="ver">Android APK · v{ver}</div>
+    <p class="sub">Приложение для быстрой печати PDF и фото с телефона на принтер Canon LBP2900.</p>
+    <a class="btn" href="/download/android.apk" download="CanonLbp2900-Mobile.apk">Скачать CanonLbp2900-Mobile.apk</a>
+    <p class="note">После установки отсканируйте умный QR-код в Canon LBP2900 Studio на ПК — подключение выполнится автоматически.</p>
+  </div>
+</body>
+</html>"#,
+        ver = CURRENT_ANDROID_VERSION_NAME
+    )
+}
+
+async fn get_apk_download_landing() -> impl IntoResponse {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Html(render_apk_download_only_html()),
+    )
 }
 
 async fn post_ipp_print(State(state): State<Arc<AppState>>, body: Bytes) -> impl IntoResponse {
@@ -1251,8 +1377,8 @@ async fn resolve_qr_connection_info(
     mode: Option<&str>,
 ) -> QrConnectionInfo {
     let want_remote = mode
-        .map(|m| m.eq_ignore_ascii_case("remote") || m.eq_ignore_ascii_case("tailscale"))
-        .unwrap_or(false);
+        .map(|m| !m.eq_ignore_ascii_case("lan"))
+        .unwrap_or(true);
     let cfg = state.config_store.load();
     if cfg.role == BridgeRole::WifiClient {
         if let Some(ref ps) = cfg.client.paired_server {
@@ -1520,14 +1646,13 @@ pub fn render_connect_landing_html_with_ts(
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Canon LBP2900 — Подключение телефона</title>
   <style>
-    :root {{ color-scheme: light; }}
-    * {{ box-sizing: border-box; }}
+    :root {{ color-scheme: dark; }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
     body {{
-      margin: 0;
       min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      background: #f4f5f7;
-      color: #111827;
+      font-family: "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(760px 420px at 50% 0%, rgba(59,130,246,0.16), transparent 60%), #111216;
+      color: #f3f3f5;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1536,57 +1661,57 @@ pub fn render_connect_landing_html_with_ts(
     .card {{
       width: 100%;
       max-width: 420px;
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 22px;
+      background: #1b1d23;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 20px;
       padding: 24px 20px;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
     }}
     .pill {{
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 12px;
+      padding: 4px 11px;
       border-radius: 999px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      font-size: 12px;
+      background: rgba(59,130,246,0.16);
+      color: #60a5fa;
+      font-size: 11.5px;
       font-weight: 600;
       margin-bottom: 12px;
     }}
-    h1 {{ margin: 0 0 6px; font-size: 22px; line-height: 1.25; }}
-    .sub {{ margin: 0 0 16px; color: #6b7280; font-size: 14px; line-height: 1.45; }}
+    h1 {{ margin: 0 0 6px; font-size: 21px; line-height: 1.25; }}
+    .sub {{ margin: 0 0 16px; color: #a2a7b2; font-size: 13.5px; line-height: 1.45; }}
     .meta {{
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
+      background: #14161b;
+      border: 1px solid rgba(255,255,255,0.08);
       border-radius: 14px;
       padding: 12px 14px;
       font-size: 13px;
       margin-bottom: 16px;
     }}
     .meta-row {{ display: flex; justify-content: space-between; padding: 4px 0; gap: 12px; }}
-    .meta-k {{ color: #6b7280; }}
-    .meta-v {{ font-weight: 600; font-variant-numeric: tabular-nums; }}
+    .meta-k {{ color: #707684; }}
+    .meta-v {{ font-weight: 600; font-variant-numeric: tabular-nums; color: #f3f3f5; }}
     .btn {{
       display: block;
       width: 100%;
       text-align: center;
       text-decoration: none;
-      border-radius: 14px;
-      padding: 14px 16px;
-      font-size: 15px;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 14.5px;
       font-weight: 600;
       margin-bottom: 10px;
       cursor: pointer;
     }}
-    .btn-primary {{ background: #2563eb; color: #ffffff; }}
-    .btn-secondary {{ background: #f3f4f6; color: #111827; border: 1px solid #d1d5db; }}
-    .note {{ font-size: 12px; color: #6b7280; line-height: 1.45; margin-top: 8px; }}
+    .btn-primary {{ background: #3b82f6; color: #ffffff; }}
+    .btn-secondary {{ background: #252830; color: #f3f3f5; border: 1px solid rgba(255,255,255,0.14); }}
+    .note {{ font-size: 12px; color: #707684; line-height: 1.45; margin-top: 8px; }}
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="pill">Canon LBP2900 · Быстрое подключение</div>
+    <div class="pill">Canon LBP2900 · Умное подключение</div>
     <h1>Сервер {name_html}</h1>
     <p class="sub" id="statusText">Пытаемся открыть приложение Canon LBP2900...</p>
     <div class="meta">
@@ -1594,8 +1719,8 @@ pub fn render_connect_landing_html_with_ts(
       <div class="meta-row"><span class="meta-k">PIN привязки</span><span class="meta-v">{pin_html}</span></div>
     </div>
     <a class="btn btn-primary" id="openBtn" href="{scheme_attr}">Открыть в приложении Canon LBP2900</a>
-    <a class="btn btn-secondary" id="downloadBtn" href="/download/android.apk">Скачать и установить APK (Android)</a>
-    <div class="note">Если приложение не установлено, скачайте APK, разрешите установку из этого браузера, затем вернитесь и нажмите «Открыть в приложении Canon LBP2900» — сервер подключится автоматически.</div>
+    <a class="btn btn-secondary" id="downloadBtn" href="/download/android.apk" download="CanonLbp2900-Mobile.apk">Скачать и установить APK (Android)</a>
+    <div class="note">Если приложение не установлено, скачайте APK, разрешите установку из браузера, затем вернитесь и нажмите «Открыть в приложении Canon LBP2900» — сервер подключится автоматически.</div>
   </div>
   <script>
     (function() {{
